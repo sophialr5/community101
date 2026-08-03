@@ -10,23 +10,23 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 
 ## Phase 0 — Project setup
 
-- [ ] Initialize Next.js app (App Router, TypeScript)
-- [ ] Create Vercel project, link the repo
-- [ ] Create Neon Postgres project
-- [ ] Install Prisma, connect to Neon via its serverless driver (not a standard `pg` pool — see *architecture.md*, Data layer)
-- [ ] Create a Google Cloud project + OAuth client (Web application type), configure authorized redirect URIs
-- [ ] Register an Eventbrite API key
-- [ ] Set env vars locally and in Vercel: `DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`, `EVENTBRITE_API_KEY`, `CRON_SECRET`
+- [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
+- [ ] Create Vercel project, link the repo — **needs your action**, Vercel account login
+- [ ] Create Neon Postgres project — **needs your action**, Neon account login
+- [x] Install Prisma + the Neon serverless driver packages (`@prisma/adapter-neon`, `@neondatabase/serverless`) — actual connection wiring still needs a real `DATABASE_URL`
+- [ ] Create a Google Cloud project + OAuth client (Web application type), configure authorized redirect URIs — **needs your action**, Google account
+- [ ] Register an Eventbrite API key — **needs your action**, Eventbrite account
+- [x] `.env.example` written with all required vars; local `.env` scaffolded, placeholders only — **needs your action** to fill in real values once the accounts above exist
 
 ## Phase 1 — Data model
 
 → *mvp-spec.md* §7, *architecture.md* Data layer
 
-- [ ] Write `schema.prisma`: `User`, `Interest`, `Availability`, `Community`, `Membership`, `Activity`, `Occurrence`, `Attendance`, `Post`, `Reply`, `Like`
-- [ ] Add the fields architecture added beyond the original spec: `User.image_url`, `Activity.organizer_id`, `Occurrence.status` (`scheduled`\|`cancelled`), `Attendance.calendar_sync_status` (`pending`\|`synced`\|`failed`)
-- [ ] Add Auth.js's `Account`/`Session` tables (Prisma adapter schema)
-- [ ] Run the first migration against Neon
-- [ ] Seed one test `Community` and a couple of test `User`s for local dev
+- [x] Write `schema.prisma`: `User`, `Interest`, `Availability`, `Community`, `Membership`, `Activity`, `Occurrence`, `Attendance`, `Post`, `Reply`, `Like` — validated with `prisma validate`
+- [x] Add the fields architecture added beyond the original spec: `User.image`, `Activity.organizerId`, `Occurrence.status`, `Attendance.calendarSyncStatus`. One addition made during this pass, not previously documented: `Post.communityId`, needed so `getFeedForCommunity` can query posts directly without an occurrence join (manual posts aren't always tied to one) — worth a look in `prisma/schema.prisma` to confirm it's the right call
+- [x] Add Auth.js's `Account`/`Session`/`VerificationToken` tables (Prisma adapter schema)
+- [ ] Run the first migration against Neon — **blocked** until `DATABASE_URL` is real (Phase 0)
+- [ ] Seed one test `Community` and a couple of test `User`s for local dev — after migration
 
 ## Phase 2 — Auth (Google OAuth + Calendar scope)
 
