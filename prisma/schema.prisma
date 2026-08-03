@@ -1,0 +1,225 @@
+// Data model per mvp-spec.md §7, with the additions architecture.md made along the way:
+// User.image (Google profile photo), Activity.organizerId, Occurrence.status,
+// Attendance.calendarSyncStatus. Post.communityId was added here, during implementation —
+// needed so getFeedForCommunity can query posts directly by community without an
+// occurrence join, since manual posts aren't always tied to one.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// --- Auth.js required models (Prisma adapter contract) ---
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// --- App models ---
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String? // Google's OAuth `picture` claim — no upload storage needed
+  createdAt     DateTime  @default(now())
+
+  accounts     Account[]
+  sessions     Session[]
+  interests    Interest[]
+  availability Availability[]
+  memberships  Membership[]
+  organizes    Activity[]     @relation("ActivityOrganizer")
+  attendances  Attendance[]
+  posts        Post[]
+  replies      Reply[]
+  likes        Like[]
+}
+
+model Interest {
+  id    String @id @default(cuid())
+  label String @unique // starter set: running, cycling, climbing, pickup sports, hiking, yoga
+
+  users User[]
+}
+
+model Availability {
+  id        String  @id @default(cuid())
+  userId    String
+  dayOfWeek Int // 0 = Sunday .. 6 = Saturday
+  isOpen    Boolean @default(true)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, dayOfWeek])
+}
+
+model Community {
+  id         String   @id @default(cuid())
+  name       String
+  inviteCode String   @unique @default(cuid())
+  createdAt  DateTime @default(now())
+
+  memberships Membership[]
+  activities  Activity[]
+  posts       Post[]
+}
+
+model Membership {
+  id          String   @id @default(cuid())
+  userId      String
+  communityId String
+  joinedAt    DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, communityId])
+}
+
+enum ActivityRecurrence {
+  WEEKLY
+  ONE_OFF
+}
+
+enum ActivitySource {
+  MANUAL
+  COMMUNITY
+  EVENTBRITE
+}
+
+model Activity {
+  id          String             @id @default(cuid())
+  communityId String
+  organizerId String // only this user can edit/cancel — see architecture.md Authorization
+  title       String
+  category    String
+  location    String
+  recurrence  ActivityRecurrence
+  dayOfWeek   Int? // set when recurrence = WEEKLY
+  source      ActivitySource     @default(MANUAL)
+  createdAt   DateTime           @default(now())
+
+  community   Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  organizer   User         @relation("ActivityOrganizer", fields: [organizerId], references: [id])
+  occurrences Occurrence[]
+}
+
+enum OccurrenceStatus {
+  SCHEDULED
+  CANCELLED // organizer cancels a single week (e.g. rain) without touching the recurring Activity
+}
+
+model Occurrence {
+  id               String           @id @default(cuid())
+  activityId       String
+  date             DateTime         @db.Date
+  startsAt         DateTime
+  locationOverride String?
+  status           OccurrenceStatus @default(SCHEDULED)
+
+  activity    Activity     @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  attendances Attendance[]
+  posts       Post[]
+
+  @@unique([activityId, date])
+}
+
+enum AttendanceStatus {
+  GOING
+}
+
+enum CalendarSyncStatus {
+  PENDING
+  SYNCED
+  FAILED // triggers the nightly retry sweep, then the reconnect banner if it persists
+}
+
+model Attendance {
+  id                 String             @id @default(cuid())
+  userId             String
+  occurrenceId       String
+  status             AttendanceStatus   @default(GOING)
+  calendarSyncStatus CalendarSyncStatus @default(PENDING)
+  gcalEventId        String?
+  createdAt          DateTime           @default(now())
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  occurrence Occurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, occurrenceId])
+}
+
+model Post {
+  id           String   @id @default(cuid())
+  userId       String
+  communityId  String
+  occurrenceId String?
+  body         String
+  createdAt    DateTime @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  community  Community   @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  occurrence Occurrence? @relation(fields: [occurrenceId], references: [id], onDelete: SetNull)
+  replies    Reply[]
+  likes      Like[]
+}
+
+model Reply {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  body      String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model Like {
+  id     String @id @default(cuid())
+  userId String
+  postId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+}
