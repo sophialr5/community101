@@ -8,9 +8,17 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 
 ---
 
+## Session log
+
+**Aug 3, 2026** — Phase 0 code parts + Phase 1 schema done, verified booting. Two things worth remembering if picking this back up cold:
+- Your Mac already runs another project (`myhealthsync-proj`, a NestJS backend) that defaults to port 3000 — it was killed to free the port for this project, so `npm run dev` now lands on 3000 cleanly. If it ever collides again, that's the likely cause, not a bug here.
+- Running `npm run dev` myself (via the agent's tools) only proves the app works in that sandbox — it isn't reachable from your actual browser. To see it yourself, always run `npm run dev` in your own terminal.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
+- [x] Initialize git, first commits made (scaffold + schema)
+- [x] Dev server smoke-tested — boots clean, renders correctly, zero console errors (verified via curl + a Playwright screenshot)
 - [ ] Create Vercel project, link the repo — **needs your action**, Vercel account login
 - [ ] Create Neon Postgres project — **needs your action**, Neon account login
 - [x] Install Prisma + the Neon serverless driver packages (`@prisma/adapter-neon`, `@neondatabase/serverless`) — actual connection wiring still needs a real `DATABASE_URL`
