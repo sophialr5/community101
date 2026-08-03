@@ -14,6 +14,8 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 - Your Mac already runs another project (`myhealthsync-proj`, a NestJS backend) that defaults to port 3000 — it was killed to free the port for this project, so `npm run dev` now lands on 3000 cleanly. If it ever collides again, that's the likely cause, not a bug here.
 - Running `npm run dev` myself (via the agent's tools) only proves the app works in that sandbox — it isn't reachable from your actual browser. To see it yourself, always run `npm run dev` in your own terminal.
 
+**Paused here, waiting on you.** Next single step when you're back: create a Neon project (neon.tech → Create a project → copy the connection string) and drop it into `.env` as `DATABASE_URL`. That one thing unblocks running the first migration — Google Cloud OAuth and Eventbrite can wait until after that. Full walkthrough for all three is above in this conversation if you need the steps again.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
