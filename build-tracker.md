@@ -22,6 +22,17 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 
 **Paused here, waiting on you again.** Next single step: create a Google Cloud OAuth client (Console → APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application; authorized redirect URI `http://localhost:3000/api/auth/callback/google` for local dev) and drop `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` into `.env`. That unblocks the one real test left in Phase 2: sign in, check the `Account` table, confirm `refresh_token` is non-null.
 
+**Aug 4, 2026 (evening)** — Google Cloud OAuth client created (project `community-504514`), credentials dropped into `.env`, and Phase 2's real sign-in test finally passed after working through a chain of setup issues worth remembering if this ever needs to be redone (e.g. a second Google Cloud project, or a teammate setting up their own):
+1. `client_id=undefined` sent to Google — a real code bug, not a config issue: Auth.js v5 auto-detects env vars as `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` by convention, but `architecture.md` specifies `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`. Fixed by passing `clientId`/`clientSecret` explicitly in `src/auth.ts` instead of relying on the naming convention.
+2. `redirect_uri_mismatch` — the Authorized redirect URI wasn't yet registered on the OAuth client; added `http://localhost:3000/api/auth/callback/google` under Credentials.
+3. "App not verified / testing" screen — expected for a Testing-status app; added the sign-in Google account under OAuth consent screen → Test users. Fine to stay in Testing mode for the whole pilot; Google's verification process is only needed for public rollout.
+4. Calendar scope silently not granted — `calendar.events` wasn't attached to the consent screen's scope list (needed under Data Access → Add or Remove Scopes; Google's console quirk: it's grouped under "CalDAV API" in the picker, not "Google Calendar API"). Google was silently dropping the scope from the grant rather than erroring, so login "succeeded" with a broken core loop — added a `signIn` callback in `src/auth.ts` that now rejects sign-in outright if the calendar scope isn't actually granted, so this fails loudly instead.
+5. A real adapter bug, found via a same-account-unchanged-in-DB symptom after what looked like a successful re-consent: `@auth/prisma-adapter`'s `linkAccount` (`node_modules/@auth/prisma-adapter/index.js`) only ever does `p.account.create()` — it never updates an already-linked `Account` row on subsequent sign-ins, so tokens/scope silently go stale after the first login, even after fixing the consent-screen scope. Fixed with an `events.signIn` hook that explicitly refreshes `access_token`/`refresh_token`/`expires_at`/`scope`/`token_type`/`id_token` on every sign-in — never overwriting `refresh_token` with null, since Google only returns one when it's actually issuing a new one.
+
+Verified end-to-end after all of the above: `Account.scope` includes `calendar.events`, `refresh_token` is non-null and rotates correctly on re-consent. **Phase 2 is fully done.**
+
+**Next up:** Phase 3 — Authorization helpers (`requireCommunityMembership`, `requireOrganizer`). Doesn't need anything from you.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -52,8 +63,8 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 - [x] Request scopes: `openid email profile` + `https://www.googleapis.com/auth/calendar.events` — set in `src/auth.ts`
 - [x] Set `access_type: "offline"` and `prompt: "consent"` — set in `src/auth.ts`
 - [x] Wire the Prisma adapter — `PrismaAdapter(prisma)` in `src/auth.ts`, `session: { strategy: "database" }`
-- [ ] **Confirm** the `Account` row actually captures `access_token`, `refresh_token`, `expires_at` — needs a real sign-in, blocked below
-- [ ] **Test explicitly:** sign in, check the DB, confirm `refresh_token` is non-null — **blocked on you**, needs a real Google Cloud OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are still empty in `.env`). This is the one thing the architecture doc flags as "quietly breaks days later" if skipped.
+- [x] **Confirm** the `Account` row actually captures `access_token`, `refresh_token`, `expires_at` — confirmed via a real sign-in and a direct DB check
+- [x] **Test explicitly:** sign in, check the DB, confirm `refresh_token` is non-null — confirmed non-null and rotating on re-consent. Real Google Cloud OAuth client is live (`community-504514` project, test user added). See session log for the debugging trail and one real bug found+fixed along the way: `@auth/prisma-adapter`'s `linkAccount` only ever creates an `Account` row; it never updates one on repeat sign-ins, so tokens/scope silently went stale after the first login. Fixed with an `events.signIn` hook in `src/auth.ts` that explicitly refreshes `access_token`/`refresh_token`/`expires_at`/`scope` on every sign-in (never overwriting `refresh_token` with null, since Google only returns one when actually issuing a new one).
 - [x] Confirm calendar consent happens at signup, not deferred (per Decision log — no separate consent flow for MVP) — satisfied by design: one provider config, one consent screen, no separate flow exists to defer
 
 **Note on Next.js 16:** this project's Next.js version deprecated `middleware.ts` in favor of `proxy.ts` (confirmed in `node_modules/next/dist/docs`). Not needed for Phase 2 — Route Handlers will call `auth()` directly per-request (Phase 6) rather than relying on a global proxy/middleware file — but worth remembering if a session-protection layer is added later, since a `middleware.ts` file would silently do nothing on this version.
