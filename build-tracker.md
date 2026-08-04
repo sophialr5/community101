@@ -18,6 +18,10 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 
 **Next up:** Phase 2 (Auth.js + Google OAuth) — needs a Google Cloud OAuth client from you first (Console → APIs & Services → Credentials). Eventbrite key can wait until Phase 8.
 
+**Aug 4, 2026 (later same day)** — Phase 2 code done: `src/auth.ts` (Google provider, calendar scope, Prisma adapter, database sessions), `src/app/api/auth/[...nextauth]/route.ts`. Real `AUTH_SECRET` generated and dropped into `.env` (ignore the `BETTER_AUTH_SECRET` name `npx auth secret` suggested — that command pulled in an unrelated npm package called `auth`; only the random value was used). Confirmed the app still boots clean with this wired in (`/` and `/api/auth/session` both 200) using your own already-running dev server on port 3000, not a redundant one of my own. Also confirmed this Next.js version deprecated `middleware.ts` in favor of `proxy.ts` — not relevant yet (Route Handlers will call `auth()` directly per-request in Phase 6), but worth remembering before ever adding a middleware file to this project.
+
+**Paused here, waiting on you again.** Next single step: create a Google Cloud OAuth client (Console → APIs & Services → Credentials → Create Credentials → OAuth client ID → Web application; authorized redirect URI `http://localhost:3000/api/auth/callback/google` for local dev) and drop `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` into `.env`. That unblocks the one real test left in Phase 2: sign in, check the `Account` table, confirm `refresh_token` is non-null.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -44,12 +48,15 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 
 → *architecture.md* Auth, Decision log
 
-- [ ] Install Auth.js, configure the Google provider
-- [ ] Request scopes: `openid email profile` + `https://www.googleapis.com/auth/calendar.events`
-- [ ] Set `access_type: "offline"` and `prompt: "consent"` — required or a `refresh_token` won't actually be issued
-- [ ] Wire the Prisma adapter; confirm the `Account` row captures `access_token`, `refresh_token`, `expires_at`
-- [ ] **Test explicitly:** sign in, check the DB, confirm `refresh_token` is non-null. This is the one thing the architecture doc flags as "quietly breaks days later" if skipped.
-- [ ] Confirm calendar consent happens at signup, not deferred (per Decision log — no separate consent flow for MVP)
+- [x] Install Auth.js, configure the Google provider — `next-auth@5.0.0-beta.32` + `@auth/prisma-adapter` were already installed (Phase 0); provider configured in `src/auth.ts`, route wired at `src/app/api/auth/[...nextauth]/route.ts`
+- [x] Request scopes: `openid email profile` + `https://www.googleapis.com/auth/calendar.events` — set in `src/auth.ts`
+- [x] Set `access_type: "offline"` and `prompt: "consent"` — set in `src/auth.ts`
+- [x] Wire the Prisma adapter — `PrismaAdapter(prisma)` in `src/auth.ts`, `session: { strategy: "database" }`
+- [ ] **Confirm** the `Account` row actually captures `access_token`, `refresh_token`, `expires_at` — needs a real sign-in, blocked below
+- [ ] **Test explicitly:** sign in, check the DB, confirm `refresh_token` is non-null — **blocked on you**, needs a real Google Cloud OAuth client (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` are still empty in `.env`). This is the one thing the architecture doc flags as "quietly breaks days later" if skipped.
+- [x] Confirm calendar consent happens at signup, not deferred (per Decision log — no separate consent flow for MVP) — satisfied by design: one provider config, one consent screen, no separate flow exists to defer
+
+**Note on Next.js 16:** this project's Next.js version deprecated `middleware.ts` in favor of `proxy.ts` (confirmed in `node_modules/next/dist/docs`). Not needed for Phase 2 — Route Handlers will call `auth()` directly per-request (Phase 6) rather than relying on a global proxy/middleware file — but worth remembering if a session-protection layer is added later, since a `middleware.ts` file would silently do nothing on this version.
 
 ## Phase 3 — Authorization helpers
 
