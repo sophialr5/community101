@@ -14,7 +14,9 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 - Your Mac already runs another project (`myhealthsync-proj`, a NestJS backend) that defaults to port 3000 — it was killed to free the port for this project, so `npm run dev` now lands on 3000 cleanly. If it ever collides again, that's the likely cause, not a bug here.
 - Running `npm run dev` myself (via the agent's tools) only proves the app works in that sandbox — it isn't reachable from your actual browser. To see it yourself, always run `npm run dev` in your own terminal.
 
-**Paused here, waiting on you.** Next single step when you're back: create a Neon project (neon.tech → Create a project → copy the connection string) and drop it into `.env` as `DATABASE_URL`. That one thing unblocks running the first migration — Google Cloud OAuth and Eventbrite can wait until after that. Full walkthrough for all three is above in this conversation if you need the steps again.
+**Aug 4, 2026** — Neon project created via `neonctl init` (agent-mode flow — org `sophialreed5@gmail.com`, project `community`, id `spring-field-29764272`). `DATABASE_URL`/`DATABASE_URL_UNPOOLED` pulled into `.env` via `neon env pull`; `.neon` context file added (safe to commit, no secrets). First migration (`20260804140554_init`) applied and connection verified end-to-end. Wired the actual driver-adapter connection Phase 0 flagged as still pending: `src/lib/prisma.ts` — `PrismaNeon` adapter + `ws` websocket constructor, dev-mode global singleton so hot reload doesn't exhaust connections. Seeded one test `Community` ("Pilot Community") and two test `User`s (organizer + member) via `prisma/seed.ts`, wired into `prisma.config.ts`'s `migrations.seed`. Phase 1 is now fully done.
+
+**Next up:** Phase 2 (Auth.js + Google OAuth) — needs a Google Cloud OAuth client from you first (Console → APIs & Services → Credentials). Eventbrite key can wait until Phase 8.
 
 ## Phase 0 — Project setup
 
@@ -22,8 +24,8 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 - [x] Initialize git, first commits made (scaffold + schema)
 - [x] Dev server smoke-tested — boots clean, renders correctly, zero console errors (verified via curl + a Playwright screenshot)
 - [ ] Create Vercel project, link the repo — **needs your action**, Vercel account login
-- [ ] Create Neon Postgres project — **needs your action**, Neon account login
-- [x] Install Prisma + the Neon serverless driver packages (`@prisma/adapter-neon`, `@neondatabase/serverless`) — actual connection wiring still needs a real `DATABASE_URL`
+- [x] Create Neon Postgres project — created via `neonctl init` (agent mode), org `sophialreed5@gmail.com`, project `community`
+- [x] Install Prisma + the Neon serverless driver packages (`@prisma/adapter-neon`, `@neondatabase/serverless`, `ws`) — connection wired in `src/lib/prisma.ts`, verified against a real `DATABASE_URL`
 - [ ] Create a Google Cloud project + OAuth client (Web application type), configure authorized redirect URIs — **needs your action**, Google account
 - [ ] Register an Eventbrite API key — **needs your action**, Eventbrite account
 - [x] `.env.example` written with all required vars; local `.env` scaffolded, placeholders only — **needs your action** to fill in real values once the accounts above exist
@@ -35,8 +37,8 @@ Companion to `mvp-spec.md` and `architecture.md`. This is the build order, not t
 - [x] Write `schema.prisma`: `User`, `Interest`, `Availability`, `Community`, `Membership`, `Activity`, `Occurrence`, `Attendance`, `Post`, `Reply`, `Like` — validated with `prisma validate`
 - [x] Add the fields architecture added beyond the original spec: `User.image`, `Activity.organizerId`, `Occurrence.status`, `Attendance.calendarSyncStatus`. One addition made during this pass, not previously documented: `Post.communityId`, needed so `getFeedForCommunity` can query posts directly without an occurrence join (manual posts aren't always tied to one) — worth a look in `prisma/schema.prisma` to confirm it's the right call
 - [x] Add Auth.js's `Account`/`Session`/`VerificationToken` tables (Prisma adapter schema)
-- [ ] Run the first migration against Neon — **blocked** until `DATABASE_URL` is real (Phase 0)
-- [ ] Seed one test `Community` and a couple of test `User`s for local dev — after migration
+- [x] Run the first migration against Neon — `20260804140554_init`, verified with a direct query
+- [x] Seed one test `Community` and a couple of test `User`s for local dev — `prisma/seed.ts`, run via `prisma db seed`
 
 ## Phase 2 — Auth (Google OAuth + Calendar scope)
 
