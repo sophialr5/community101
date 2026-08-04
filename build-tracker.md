@@ -65,6 +65,16 @@ Both sanity-checked the same way: broke the real filtering (removed the past-occ
 
 **Next up:** Phase 6 — API contract (Route Handlers). Doesn't need anything from you.
 
+**Aug 4, 2026 (night, cont'd 4)** — Phase 6 done. Structured as thin `route.ts` files (auth check → zod parse → delegate → envelope) over testable business-logic modules in `src/lib/api/handlers/` (authorization + business logic, no HTTP/cookies involved) — same split as Phase 5's "thin glue vs. testable logic" pattern. Two things worth remembering:
+- **Database sessions don't include the adapter `User.id` by default.** Every authorization check needs a `userId`, so `src/auth.ts` gained a `session` callback copying `user.id` onto `session.user.id`, plus `src/next-auth.d.ts` augmenting the `Session` type to match — otherwise `session.user.id` doesn't exist at compile time.
+- `getFeedForCommunity`'s `limit` arrives over the wire as a query-string value (always a string), so `feedQuerySchema` uses `z.coerce.number()` for it.
+
+21 new tests (55 total, up from 34), hitting real seeded data — no mocking, same as every prior phase. Anything a handler mutates (attendance rows, a patched `Activity`, a cancelled `Occurrence`) uses its own dedicated fixture created and cleaned up in `beforeAll`/`afterAll`, not the shared seed data other tests read from. Sanity-checked one handler the usual way (disabled `removeAttendance`'s ownership check, confirmed the test caught it — including that the disabled check let a real deletion happen that shouldn't have — reverted).
+
+Also smoke-tested the real route wiring against the running dev server (not just the underlying handler functions, which bypass Next's routing/params layer entirely): all four route shapes hit unauthenticated, including one with a missing required query param, and all four returned `401 UNAUTHORIZED` rather than a validation error — confirming the auth-before-validation order actually holds in the real server, not just in file order.
+
+**Next up:** Phase 7 — Frontend. This is the first phase with something to actually look at in the browser. Doesn't need anything from you before starting, but will need you at a browser to look at it.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -140,17 +150,17 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 
 → *architecture.md* API contract, Mutation layer
 
-- [ ] `apiClient` module skeleton (client-side) — the one place that knows the API's shape
-- [ ] Shared response envelope helper: `{ data }` / `{ error: { code, message } }`
-- [ ] Every handler below follows the same order: **auth check → zod validation → authorization check → business logic** — verify the order, not just that each step exists
-- [ ] `POST /api/attendance` — insert `Attendance` (`pending`) → attempt calendar insert → update to `synced`/`failed`
-- [ ] `DELETE /api/attendance/:id` — delete the calendar event if `gcal_event_id` is set, then delete the row
-- [ ] `PATCH /api/activities/:id` — gated by `requireOrganizer`
-- [ ] `PATCH /api/occurrences/:id` — gated by `requireOrganizer`; includes setting `status = cancelled`
-- [ ] `GET /api/occurrences/:id` — calls `getOccurrenceWithAttendance`
-- [ ] `GET /api/activities` — calls `getActivitiesForCommunity`
-- [ ] `GET /api/feed` — calls `getFeedForCommunity`
-- [ ] Zod schema per route, with the inferred TS type exported for `apiClient` to import — one source of truth, not two
+- [x] `apiClient` module skeleton (client-side) — the one place that knows the API's shape — `src/lib/api-client.ts`. Distinguishes a rejected request (`{ error }` envelope) from never reaching the server at all (`NETWORK_ERROR`), per architecture.md's Internal `/api/*` failures section
+- [x] Shared response envelope helper: `{ data }` / `{ error: { code, message } }` — `src/lib/api/response.ts` (`dataResponse`, `handleApiError`). Extended `src/lib/errors.ts` with `UnauthorizedError` (401) and `NotFoundError` (404) alongside Phase 3's `ForbiddenError` (403); `ZodError` maps to 422, anything else to a generic 500 that never leaks the underlying message
+- [x] Every handler below follows the same order: **auth check → zod validation → authorization check → business logic** — verify the order, not just that each step exists — confirmed live against the running dev server: all four routes tested unauthenticated (including one with a missing/invalid query param) returned 401, not 422, proving auth genuinely runs first, not just in file order
+- [x] `POST /api/attendance` — insert `Attendance` (`pending`) → attempt calendar insert → update to `synced`/`failed` — `src/app/api/attendance/route.ts` + `src/lib/api/handlers/attendance.ts`
+- [x] `DELETE /api/attendance/:id` — delete the calendar event if `gcal_event_id` is set, then delete the row — same handler file, `removeAttendance`; also enforces the attendee can only remove their own attendance
+- [x] `PATCH /api/activities/:id` — gated by `requireOrganizer` — `src/lib/api/handlers/activities.ts`
+- [x] `PATCH /api/occurrences/:id` — gated by `requireOrganizer`; includes setting `status = cancelled` — `src/lib/api/handlers/occurrences.ts`
+- [x] `GET /api/occurrences/:id` — calls `getOccurrenceWithAttendance` — same file, `getOccurrence`
+- [x] `GET /api/activities` — calls `getActivitiesForCommunity` — `src/lib/api/handlers/activities.ts`, `listActivities`
+- [x] `GET /api/feed` — calls `getFeedForCommunity` — `src/lib/api/handlers/feed.ts`
+- [x] Zod schema per route, with the inferred TS type exported for `apiClient` to import — one source of truth, not two — `src/lib/api/schemas.ts`
 
 ## Phase 7 — Frontend
 

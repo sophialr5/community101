@@ -41,6 +41,13 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       }
       return true;
     },
+    // Database sessions don't include the adapter User's id by default — Route
+    // Handlers need it for every authorization check (requireCommunityMembership,
+    // requireOrganizer both take a userId).
+    async session({ session, user }) {
+      if (session.user) session.user.id = user.id;
+      return session;
+    },
   },
   events: {
     // @auth/prisma-adapter's linkAccount only ever *creates* an Account row (see
