@@ -41,9 +41,9 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 - [ ] Create Vercel project, link the repo — **needs your action**, Vercel account login
 - [x] Create Neon Postgres project — created via `neonctl init` (agent mode), org `sophialreed5@gmail.com`, project `community`
 - [x] Install Prisma + the Neon serverless driver packages (`@prisma/adapter-neon`, `@neondatabase/serverless`, `ws`) — connection wired in `src/lib/prisma.ts`, verified against a real `DATABASE_URL`
-- [ ] Create a Google Cloud project + OAuth client (Web application type), configure authorized redirect URIs — **needs your action**, Google account
-- [ ] Register an Eventbrite API key — **needs your action**, Eventbrite account
-- [x] `.env.example` written with all required vars; local `.env` scaffolded, placeholders only — **needs your action** to fill in real values once the accounts above exist
+- [x] Create a Google Cloud project + OAuth client (Web application type), configure authorized redirect URIs — done during Phase 2 (project `community-504514`, redirect URI `http://localhost:3000/api/auth/callback/google`); see Phase 2 below and the session log for the setup issues hit along the way
+- [ ] Register an Eventbrite API key — **needs your action**, Eventbrite account; not needed until Phase 8
+- [x] `.env.example` written with all required vars; local `.env` scaffolded and filled in for everything currently needed (`DATABASE_URL`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `AUTH_SECRET`) — `EVENTBRITE_API_KEY`/`CRON_SECRET` still placeholders, deferred to Phase 8
 
 ## Phase 1 — Data model
 
