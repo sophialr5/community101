@@ -47,6 +47,12 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 
 Six Vitest files, 12 tests, all passing. Sanity-checked two of them the same way as Phase 3's suite (temporarily broke `getActivitiesForCommunity`'s date bound and the authorization rejection case, confirmed both failed with real diffs, reverted) — the suite is genuinely catching regressions, not just green by default.
 
+**Aug 4, 2026 (night, cont'd)** — Closed two real coverage gaps found on review, not just re-running what already existed:
+- `getUpcomingAttendanceForUser` had no test against a *past* occurrence — the exact edge case its `startsAt`-not-`date` filtering decision exists for. Seed extended with a past `Occurrence` + `member` `Attendance` on it; new test confirms it's excluded.
+- `getFeedForCommunity`'s cursor pagination was untested across two actual pages, only that one page respects `limit`. Seed extended with a second `Post` for more depth; new test fetches a full page, then two half-pages via cursor, and asserts no id overlap and that the combined pages exactly match a prefix of the full fetch — written to adapt to however much data exists rather than hardcoded counts, so it stays valid as the DB accumulates real data across days.
+
+Both sanity-checked the same way: broke the real filtering (removed the past-occurrence exclusion; disabled cursor filtering in `getFeedForCommunity`), confirmed real failures, reverted. **14 tests, all passing, `feed.ts` back to exactly its committed state.**
+
 **Next up:** Phase 5 — Google Calendar service module (token refresh, `events.insert`/`events.delete` wrappers, the error classification + retry table). Doesn't need anything from you.
 
 ## Phase 0 — Project setup

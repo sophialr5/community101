@@ -14,4 +14,16 @@ describe("getUpcomingAttendanceForUser", () => {
     expect(memberAttendance[0].occurrence.activity.title).toBe("Thursday Morning Run Club");
     expect(organizerAttendance.length).toBe(0);
   });
+
+  it("excludes a past occurrence even though the member attended it", async () => {
+    const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+    const pastOccurrence = await prisma.occurrence.findFirstOrThrow({
+      where: { activity: { title: "Thursday Morning Run Club" }, startsAt: { lt: new Date() } },
+    });
+
+    const memberAttendance = await getUpcomingAttendanceForUser(member.id);
+
+    expect(memberAttendance.every((a) => a.occurrenceId !== pastOccurrence.id)).toBe(true);
+    expect(memberAttendance.every((a) => a.occurrence.startsAt.getTime() >= Date.now())).toBe(true);
+  });
 });

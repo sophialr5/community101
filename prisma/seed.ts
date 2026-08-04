@@ -86,26 +86,45 @@ async function main() {
     create: { userId: member.id, occurrenceId: occurrence.id },
   });
 
-  // A manual post, not tied to an occurrence — exercises the Post side of the feed.
-  const post =
-    (await prisma.post.findFirst({
-      where: { communityId: community.id, body: "Anyone want to do a Sunday hike?" },
-    })) ??
-    (await prisma.post.create({
-      data: {
-        userId: organizer.id,
-        communityId: community.id,
-        body: "Anyone want to do a Sunday hike?",
-      },
-    }));
+  // A past Occurrence + member Attendance on it — the negative case for
+  // getUpcomingAttendanceForUser's startsAt (not date) filtering decision.
+  const pastOccurrenceDate = new Date();
+  pastOccurrenceDate.setUTCDate(pastOccurrenceDate.getUTCDate() - 7);
+  pastOccurrenceDate.setUTCHours(0, 0, 0, 0);
+  const pastStartsAt = new Date(pastOccurrenceDate);
+  pastStartsAt.setUTCHours(11, 0, 0, 0);
+
+  const pastOccurrence = await prisma.occurrence.upsert({
+    where: { activityId_date: { activityId: activity.id, date: pastOccurrenceDate } },
+    update: {},
+    create: { activityId: activity.id, date: pastOccurrenceDate, startsAt: pastStartsAt },
+  });
+
+  await prisma.attendance.upsert({
+    where: { userId_occurrenceId: { userId: member.id, occurrenceId: pastOccurrence.id } },
+    update: {},
+    create: { userId: member.id, occurrenceId: pastOccurrence.id },
+  });
+
+  // Manual posts, not tied to an occurrence — exercises the Post side of the feed,
+  // and gives getFeedForCommunity's cursor pagination more than one item to page over.
+  const postBodies = ["Anyone want to do a Sunday hike?", "Great turnout at the run club this week!"];
+  const posts = [];
+  for (const body of postBodies) {
+    const post =
+      (await prisma.post.findFirst({ where: { communityId: community.id, body } })) ??
+      (await prisma.post.create({ data: { userId: organizer.id, communityId: community.id, body } }));
+    posts.push(post);
+  }
 
   console.log("Seeded:", {
     community: community.name,
     users: [organizer.email, member.email, outsider.email],
     activity: activity.title,
     occurrence: occurrence.date,
+    pastOccurrence: pastOccurrence.date,
     attendance: attendance.id,
-    post: post.body,
+    posts: posts.map((p) => p.body),
   });
 }
 
