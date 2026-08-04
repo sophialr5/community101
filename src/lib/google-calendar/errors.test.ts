@@ -10,6 +10,12 @@ describe("classifyCalendarError", () => {
     expect(classifyCalendarError(gaxiosLikeError(404))).toBe("NOT_FOUND");
   });
 
+  // Confirmed live against the real Calendar API (not in architecture.md's table):
+  // deleting an already-deleted event returns 410 Gone, not 404.
+  it("classifies 410 (Google's actual 'already deleted' status) as NOT_FOUND", () => {
+    expect(classifyCalendarError(gaxiosLikeError(410))).toBe("NOT_FOUND");
+  });
+
   it("classifies an invalid_grant OAuth token error as REVOKED, regardless of status", () => {
     expect(classifyCalendarError(gaxiosLikeError(400, { error: "invalid_grant" }))).toBe("REVOKED");
     expect(classifyCalendarError(gaxiosLikeError(401, { error: "invalid_grant" }))).toBe("REVOKED");

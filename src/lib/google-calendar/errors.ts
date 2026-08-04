@@ -10,7 +10,8 @@ export class RevokedAccessError extends Error {
 }
 
 export type CalendarErrorKind =
-  | "NOT_FOUND" // 404 on delete — treated as success, deletes are idempotent
+  | "NOT_FOUND" // 404, or 410 (Google's actual code for "already deleted" on delete —
+  // confirmed live, not in architecture.md's table) — treated as success, deletes are idempotent
   | "EXPIRED_TOKEN" // 401 — normal, access tokens expire hourly; refresh + retry once
   | "REVOKED" // invalid_grant — user revoked access; no retry, reconnect banner
   | "RATE_LIMIT" // 429, or 403 with a quota/rate-limit reason — exponential backoff
@@ -40,7 +41,7 @@ export function classifyCalendarError(error: unknown): CalendarErrorKind {
   const status = getStatus(error);
   const reason = getGoogleErrorReason(error);
 
-  if (status === 404) return "NOT_FOUND";
+  if (status === 404 || status === 410) return "NOT_FOUND";
   if (reason === "invalid_grant") return "REVOKED";
   if (status === 401) return "EXPIRED_TOKEN";
   if (status === 429) return "RATE_LIMIT";

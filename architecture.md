@@ -133,7 +133,7 @@ Google Calendar and Eventbrite fail in different ways and matter to different au
 | 401 (expired access token) | Normal — access tokens expire hourly | Refresh via the stored `refresh_token`, retry once. Invisible to the user. |
 | 401/403, `invalid_grant` / access revoked | User removed the app's calendar access in their Google account | No further auto-retry. `calendar_sync_status = failed`; surfaces the "reconnect Google Calendar" banner (see Retry & reconnect, above). |
 | 403, quota/rate-limit reason | Transient — a Google-side limit, not a real failure | Retry with exponential backoff (3 attempts: ~500ms / 1s / 2s). Still failing after that → leave it to the nightly cron sweep. |
-| 404 on delete | Event already gone (e.g. user deleted it manually in Google Calendar) | Treat as success — clear `gcal_event_id`, no error surfaced. Deletes are idempotent by design. |
+| 404/410 on delete | Event already gone (e.g. user deleted it manually in Google Calendar). Confirmed against the real API during Phase 5 build: Google returns **410 Gone**, not 404, when the event was already deleted — 404 alone doesn't cover the actual idempotent-delete case. | Treat as success — clear `gcal_event_id`, no error surfaced. Deletes are idempotent by design. |
 | 429 | Rate limited | Same backoff policy as the 403 quota case. |
 | 500/502/503 | Google-side outage | Same backoff policy; nightly cron retry is the final backstop. |
 
