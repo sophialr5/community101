@@ -41,6 +41,14 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 
 **Next up:** Phase 4 — shared data-access functions (`getOccurrenceWithAttendance`, `getActivitiesForCommunity`, `getFeedForCommunity`, `getUpcomingAttendanceForUser`, `PUBLIC_USER_SELECT`). Doesn't need anything from you.
 
+**Aug 4, 2026 (night)** — Phase 4 done: all five items in `src/lib/data/` — `occurrences.ts`, `activities.ts`, `feed.ts`, `users.ts`, `public-user-select.ts`, plus the write-side `attendance.ts` module. Seed data extended with an `Occurrence` (a few days out), a `member` `Attendance` on it, and a manual `Post` — enough real data to exercise every function. Two design notes worth remembering:
+- `getFeedForCommunity` merges two tables (`Post`, `Attendance`) into one reverse-chron feed in application code, since Prisma has no UNION — each side queried bounded by cursor/limit, then merged and re-sliced. Cursor tiebreaks on `createdAt` alone; fine at pilot scale.
+- `getUpcomingAttendanceForUser` deliberately filters/sorts on `Occurrence.startsAt`, not `Occurrence.date` — using the date-only field would wrongly drop "later today" occurrences once any time today has passed.
+
+Six Vitest files, 12 tests, all passing. Sanity-checked two of them the same way as Phase 3's suite (temporarily broke `getActivitiesForCommunity`'s date bound and the authorization rejection case, confirmed both failed with real diffs, reverted) — the suite is genuinely catching regressions, not just green by default.
+
+**Next up:** Phase 5 — Google Calendar service module (token refresh, `events.insert`/`events.delete` wrappers, the error classification + retry table). Doesn't need anything from you.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -92,12 +100,12 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 
 → *architecture.md* Data access
 
-- [ ] `getOccurrenceWithAttendance(occurrenceId)` — full detail, full attendee list
-- [ ] `getActivitiesForCommunity(communityId, { from, to })` — bounded date range (current + ~2 weeks default), one batched query (no N+1), lean projection (count + up to 3 avatars, not full attendee records)
-- [ ] `getFeedForCommunity(communityId, { cursor, limit })` — cursor-paginated, not unbounded
-- [ ] `getUpcomingAttendanceForUser(userId)`
-- [ ] `PUBLIC_USER_SELECT` constant (`{ id, name, image_url }`) — used everywhere a `User` gets joined in, nowhere an ad hoc `include`
-- [ ] `lib/data/attendance.ts` module — shared by the mutation handler and the cron retry sweep, not written twice
+- [x] `getOccurrenceWithAttendance(occurrenceId)` — full detail, full attendee list — `src/lib/data/occurrences.ts`
+- [x] `getActivitiesForCommunity(communityId, { from, to })` — bounded date range (current + ~2 weeks default), one batched query (no N+1), lean projection (count + up to 3 avatars, not full attendee records) — `src/lib/data/activities.ts`
+- [x] `getFeedForCommunity(communityId, { cursor, limit })` — cursor-paginated, not unbounded — `src/lib/data/feed.ts`. Merges two tables (`Post`, `Attendance`) into one reverse-chron feed; Prisma has no UNION, so each side is queried bounded by cursor/limit and merged/re-sliced in application code. Cursor ties break on `createdAt` alone (no id tiebreak) — fine at pilot scale, not exact under same-millisecond collisions, which don't happen at this volume
+- [x] `getUpcomingAttendanceForUser(userId)` — `src/lib/data/users.ts`. Filters/sorts on `Occurrence.startsAt` (precise time), not `Occurrence.date` (date-only midnight UTC) — using `date` would wrongly drop "later today" occurrences the moment any time today has passed
+- [x] `PUBLIC_USER_SELECT` constant (`{ id, name, image_url }`) — used everywhere a `User` gets joined in, nowhere an ad hoc `include` — `src/lib/data/public-user-select.ts`. Uses `image` (schema.prisma's real field name) not `image_url` (architecture.md's original pseudocode)
+- [x] `lib/data/attendance.ts` module — shared by the mutation handler and the cron retry sweep, not written twice — DB-only building blocks (`createPendingAttendance`, `markAttendanceSynced`, `markAttendanceFailed`, `getAttendanceById`, `deleteAttendance`, `getFailedAttendances`); the actual Google Calendar API calls are Phase 5's job, Route Handlers in Phase 6 compose the two
 
 ## Phase 5 — Google Calendar service module
 

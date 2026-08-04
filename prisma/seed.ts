@@ -63,10 +63,49 @@ async function main() {
       },
     }));
 
+  // A few days out, well inside any reasonable Phase 4 { from, to } test window.
+  // Computed relative to "now" each run, not a fixed date — re-running seed on a
+  // different day creates a new Occurrence rather than reusing a stale one, which is
+  // fine at pilot scale (old rows don't break anything, just accumulate).
+  const occurrenceDate = new Date();
+  occurrenceDate.setUTCDate(occurrenceDate.getUTCDate() + 3);
+  occurrenceDate.setUTCHours(0, 0, 0, 0);
+  const startsAt = new Date(occurrenceDate);
+  startsAt.setUTCHours(11, 0, 0, 0); // 7am ET
+
+  const occurrence = await prisma.occurrence.upsert({
+    where: { activityId_date: { activityId: activity.id, date: occurrenceDate } },
+    update: {},
+    create: { activityId: activity.id, date: occurrenceDate, startsAt },
+  });
+
+  // member marks "I'm in" for the seeded Occurrence.
+  const attendance = await prisma.attendance.upsert({
+    where: { userId_occurrenceId: { userId: member.id, occurrenceId: occurrence.id } },
+    update: {},
+    create: { userId: member.id, occurrenceId: occurrence.id },
+  });
+
+  // A manual post, not tied to an occurrence — exercises the Post side of the feed.
+  const post =
+    (await prisma.post.findFirst({
+      where: { communityId: community.id, body: "Anyone want to do a Sunday hike?" },
+    })) ??
+    (await prisma.post.create({
+      data: {
+        userId: organizer.id,
+        communityId: community.id,
+        body: "Anyone want to do a Sunday hike?",
+      },
+    }));
+
   console.log("Seeded:", {
     community: community.name,
     users: [organizer.email, member.email, outsider.email],
     activity: activity.title,
+    occurrence: occurrence.date,
+    attendance: attendance.id,
+    post: post.body,
   });
 }
 
