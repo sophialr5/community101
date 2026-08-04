@@ -37,6 +37,8 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 
 **Aug 4, 2026 (later evening, cont'd)** — Introduced a real test framework rather than continuing to write throwaway verification scripts each phase: **Vitest** (`vitest.config.mts`, `npm test`), path-aliased to match `tsconfig.json`'s `@/*`, `dotenv/config` loaded so it can reach the real dev Neon database. Deliberately no mocking layer — tests hit real seeded data (`prisma/seed.ts`), consistent with the "compose it yourself, nothing fancy" stack choice already made elsewhere in this project. Tests run sequentially (`fileParallelism: false`) since fixtures are shared, not isolated per test. Phase 3's authorization helpers now have a real committed test (`src/lib/authorization.test.ts`) covering the same four cases the earlier throwaway script did. This pattern — real Vitest tests against seeded fixtures — is now the standard for every phase going forward, not just a one-off.
 
+**Aug 4, 2026 (later evening, cont'd 2)** — Sanity-checked the new suite before trusting it going forward: deliberately broke one assertion in `authorization.test.ts` (swapped the non-member fixture for an actual member), confirmed it failed with a real diff (not a false pass), then reverted and confirmed all 4 pass again cleanly. The suite genuinely exercises the code, not vacuously green.
+
 **Next up:** Phase 4 — shared data-access functions (`getOccurrenceWithAttendance`, `getActivitiesForCommunity`, `getFeedForCommunity`, `getUpcomingAttendanceForUser`, `PUBLIC_USER_SELECT`). Doesn't need anything from you.
 
 ## Phase 0 — Project setup
