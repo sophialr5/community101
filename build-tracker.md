@@ -33,6 +33,10 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 
 **Next up:** Phase 3 — Authorization helpers (`requireCommunityMembership`, `requireOrganizer`). Doesn't need anything from you.
 
+**Aug 4, 2026 (later evening)** — Phase 3 done: `src/lib/errors.ts` (`AppError` base + `ForbiddenError`) and `src/lib/authorization.ts` (`requireCommunityMembership`, `requireOrganizer`). Extended `prisma/seed.ts` with an `outsider` test user (deliberately no `Membership`, for the non-member case) and a real `Activity` ("Thursday Morning Run Club", organized by `organizer`, Thursday/running, matching the run-club example throughout `mvp-spec.md`). Verified all four authorization cases (member, non-member, organizer, non-organizer) pass/reject correctly via a throwaway script, not committed — no test framework exists in this project yet, so verification here follows the same pattern used for Phase 1/2 (a one-off script, not a permanent suite). Worth a conscious decision later if a real test framework (e.g. Vitest) should get introduced before Phase 6's Route Handlers need broader coverage.
+
+**Next up:** Phase 4 — shared data-access functions (`getOccurrenceWithAttendance`, `getActivitiesForCommunity`, `getFeedForCommunity`, `getUpcomingAttendanceForUser`, `PUBLIC_USER_SELECT`). Doesn't need anything from you.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -75,10 +79,10 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 
 Build before anything that calls them — nothing in Phase 6 onward should be written without these already existing.
 
-- [ ] `requireCommunityMembership(userId, communityId)`
-- [ ] `requireOrganizer(userId, activityId)`
-- [ ] Both throw a typed error the response envelope turns into a 403
-- [ ] Test both against seeded data (a member, a non-member, the organizer, a non-organizer)
+- [x] `requireCommunityMembership(userId, communityId)` — `src/lib/authorization.ts`
+- [x] `requireOrganizer(userId, activityId)` — `src/lib/authorization.ts`
+- [x] Both throw a typed error the response envelope turns into a 403 — `ForbiddenError extends AppError` in `src/lib/errors.ts` (`AppError` carries `code`/`statusCode` so Phase 6's response envelope has a general shape to key off, not just this one 403 case)
+- [x] Test both against seeded data (a member, a non-member, the organizer, a non-organizer) — seed data extended with an `outsider` user (deliberately no `Membership`) and a real `Activity` ("Thursday Morning Run Club", organized by `organizer`); all four cases verified to pass/reject correctly
 
 ## Phase 4 — Shared data-access functions
 

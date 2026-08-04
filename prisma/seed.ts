@@ -28,6 +28,17 @@ async function main() {
     },
   });
 
+  // Deliberately never given a Membership — the non-member case for
+  // requireCommunityMembership's authorization test (Phase 3).
+  const outsider = await prisma.user.upsert({
+    where: { email: "outsider@example.com" },
+    update: {},
+    create: {
+      name: "Outsider Test User",
+      email: "outsider@example.com",
+    },
+  });
+
   for (const user of [organizer, member]) {
     await prisma.membership.upsert({
       where: { userId_communityId: { userId: user.id, communityId: community.id } },
@@ -36,7 +47,27 @@ async function main() {
     });
   }
 
-  console.log("Seeded:", { community: community.name, users: [organizer.email, member.email] });
+  const activity =
+    (await prisma.activity.findFirst({
+      where: { communityId: community.id, title: "Thursday Morning Run Club" },
+    })) ??
+    (await prisma.activity.create({
+      data: {
+        communityId: community.id,
+        organizerId: organizer.id,
+        title: "Thursday Morning Run Club",
+        category: "running",
+        location: "Central Park, Engineers' Gate",
+        recurrence: "WEEKLY",
+        dayOfWeek: 4, // Thursday
+      },
+    }));
+
+  console.log("Seeded:", {
+    community: community.name,
+    users: [organizer.email, member.email, outsider.email],
+    activity: activity.title,
+  });
 }
 
 main()
