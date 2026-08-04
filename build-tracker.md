@@ -55,6 +55,14 @@ Both sanity-checked the same way: broke the real filtering (removed the past-occ
 
 **Next up:** Phase 5 — Google Calendar service module (token refresh, `events.insert`/`events.delete` wrappers, the error classification + retry table). Doesn't need anything from you.
 
+**Aug 4, 2026 (night, cont'd 2)** — Phase 5 done: `src/lib/google-calendar/` — `errors.ts` (pure `classifyCalendarError`, no network calls so it's directly unit-testable), `retry.ts` (generic `withExponentialBackoff`, not Google-specific), `orchestration.ts` (`attemptWithTokenRefresh` + `callWithRetry` — the actual "which error gets which retry policy" control flow, deliberately split out from `events.ts` so it's testable against a fake `attempt()` function without a real network call), `client.ts` (`getFreshAccessToken`, `calendarClientFor`), `events.ts` (`insertEvent`, `deleteEvent`).
+
+33 tests across 9 files (up from 14), all passing. Two sanity-checked the same rigorous way as every prior phase: broke `classifyCalendarError`'s 403-handling and `orchestration.ts`'s `shouldRetry` allowlist, confirmed real failures (the broken allowlist test caught 4 calls instead of the expected 1 — proof it actually stops non-retryable errors, not just happens to pass), reverted.
+
+**Deliberately not tested here:** `getFreshAccessToken`, `insertEvent`, `deleteEvent` themselves make real Google API calls — not run automatically in `npm test`, since that would mean either live network calls in a routine test run or introducing a mocking layer this project has avoided everywhere else. What's tested is the pure classification and retry/orchestration logic around them. A real end-to-end check (insert + delete an actual test event on the now-connected Google account) is available but wasn't run without asking first, since it writes to a real external calendar — offering that as a separate step.
+
+**Next up:** Phase 6 — API contract (Route Handlers). Doesn't need anything from you.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -117,14 +125,14 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 
 → *architecture.md* Mutation layer, Error handling
 
-- [ ] Thin wrapper: given a stored `refresh_token`, get a fresh `access_token`
-- [ ] `events.insert` wrapper
-- [ ] `events.delete` wrapper — 404 treated as success (idempotent)
-- [ ] Error classification + retry, per the table in *architecture.md*:
-  - [ ] 401 expired → refresh, retry once, invisible to user
-  - [ ] 401/403 `invalid_grant` (revoked) → no retry, mark failed, flag for reconnect banner
-  - [ ] 403/429 quota/rate-limit → exponential backoff, 3 attempts (~500ms/1s/2s)
-  - [ ] 500/502/503 → same backoff policy
+- [x] Thin wrapper: given a stored `refresh_token`, get a fresh `access_token` — `getFreshAccessToken` in `src/lib/google-calendar/client.ts`
+- [x] `events.insert` wrapper — `insertEvent` in `src/lib/google-calendar/events.ts`
+- [x] `events.delete` wrapper — 404 treated as success (idempotent) — `deleteEvent`, same file
+- [x] Error classification + retry, per the table in *architecture.md*:
+  - [x] 401 expired → refresh, retry once, invisible to user — `attemptWithTokenRefresh` in `src/lib/google-calendar/orchestration.ts`
+  - [x] 401/403 `invalid_grant` (revoked) → no retry, mark failed, flag for reconnect banner — throws `RevokedAccessError`; the actual "mark failed" + banner are Phase 6/9's job, this module's responsibility ends at signaling it correctly
+  - [x] 403/429 quota/rate-limit → exponential backoff, 3 attempts (~500ms/1s/2s) — `withExponentialBackoff` in `src/lib/google-calendar/retry.ts`. Read "3 attempts (~500ms/1s/2s)" as 3 retries beyond the initial try (4 total), one retry per listed delay — the tracker wording doesn't disambiguate, worth confirming if it ever matters
+  - [x] 500/502/503 → same backoff policy — same `shouldRetry` allowlist as the rate-limit case
 
 ## Phase 6 — API contract (Route Handlers)
 
