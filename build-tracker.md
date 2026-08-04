@@ -35,6 +35,8 @@ Verified end-to-end after all of the above: `Account.scope` includes `calendar.e
 
 **Aug 4, 2026 (later evening)** — Phase 3 done: `src/lib/errors.ts` (`AppError` base + `ForbiddenError`) and `src/lib/authorization.ts` (`requireCommunityMembership`, `requireOrganizer`). Extended `prisma/seed.ts` with an `outsider` test user (deliberately no `Membership`, for the non-member case) and a real `Activity` ("Thursday Morning Run Club", organized by `organizer`, Thursday/running, matching the run-club example throughout `mvp-spec.md`). Verified all four authorization cases (member, non-member, organizer, non-organizer) pass/reject correctly via a throwaway script, not committed — no test framework exists in this project yet, so verification here follows the same pattern used for Phase 1/2 (a one-off script, not a permanent suite). Worth a conscious decision later if a real test framework (e.g. Vitest) should get introduced before Phase 6's Route Handlers need broader coverage.
 
+**Aug 4, 2026 (later evening, cont'd)** — Introduced a real test framework rather than continuing to write throwaway verification scripts each phase: **Vitest** (`vitest.config.mts`, `npm test`), path-aliased to match `tsconfig.json`'s `@/*`, `dotenv/config` loaded so it can reach the real dev Neon database. Deliberately no mocking layer — tests hit real seeded data (`prisma/seed.ts`), consistent with the "compose it yourself, nothing fancy" stack choice already made elsewhere in this project. Tests run sequentially (`fileParallelism: false`) since fixtures are shared, not isolated per test. Phase 3's authorization helpers now have a real committed test (`src/lib/authorization.test.ts`) covering the same four cases the earlier throwaway script did. This pattern — real Vitest tests against seeded fixtures — is now the standard for every phase going forward, not just a one-off.
+
 **Next up:** Phase 4 — shared data-access functions (`getOccurrenceWithAttendance`, `getActivitiesForCommunity`, `getFeedForCommunity`, `getUpcomingAttendanceForUser`, `PUBLIC_USER_SELECT`). Doesn't need anything from you.
 
 ## Phase 0 — Project setup
@@ -82,7 +84,7 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 - [x] `requireCommunityMembership(userId, communityId)` — `src/lib/authorization.ts`
 - [x] `requireOrganizer(userId, activityId)` — `src/lib/authorization.ts`
 - [x] Both throw a typed error the response envelope turns into a 403 — `ForbiddenError extends AppError` in `src/lib/errors.ts` (`AppError` carries `code`/`statusCode` so Phase 6's response envelope has a general shape to key off, not just this one 403 case)
-- [x] Test both against seeded data (a member, a non-member, the organizer, a non-organizer) — seed data extended with an `outsider` user (deliberately no `Membership`) and a real `Activity` ("Thursday Morning Run Club", organized by `organizer`); all four cases verified to pass/reject correctly
+- [x] Test both against seeded data (a member, a non-member, the organizer, a non-organizer) — seed data extended with an `outsider` user (deliberately no `Membership`) and a real `Activity` ("Thursday Morning Run Club", organized by `organizer`); all four cases covered in `src/lib/authorization.test.ts` (Vitest), `npm test` passing
 
 ## Phase 4 — Shared data-access functions
 
