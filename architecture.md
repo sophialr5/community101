@@ -210,6 +210,4 @@ Matches the phased roadmap in `mvp-spec.md` §10 — not because these are hard,
 
 **Timezone handling for `Occurrence.starts_at`.** Store in UTC, render in the user's local timezone — straightforward, but worth deciding explicitly now rather than discovering a bug the first time someone's calendar event shows up an hour off.
 
-**Invite link redemption.** Not yet decided whether an invite link auto-joins the `Community` on click (lowest friction) or requires an explicit "join" confirmation screen (clearer consent, one extra step).
-
-**Resolved this pass, noted for traceability:** revoked/expired refresh tokens are handled by the fail-soft + retry + reconnect-banner design above, not left open; co-organizer support is deferred to P2 rather than built now (§ Decision log).
+**Resolved this pass, noted for traceability:** revoked/expired refresh tokens are handled by the fail-soft + retry + reconnect-banner design above, not left open; co-organizer support is deferred to P2 rather than built now (§ Decision log). **Invite link redemption** (resolved during Phase 7 build): an explicit "join" confirmation screen, not silent auto-join. The one-click cost is negligible — the user has already been through Google's OAuth consent screen by the time they'd see it — and a named confirmation ("Join Pilot Community?") is clearer than a link that silently enrolls someone in a community the moment it loads, especially since `/invite/[code]` has to be visitable while signed out too (redirects through sign-in first, then back to the same confirm screen).

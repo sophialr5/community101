@@ -10,7 +10,7 @@ export async function listActivities(userId: string, query: ActivitiesQueryInput
   const from = query.from ? new Date(query.from) : new Date();
   const to = query.to ? new Date(query.to) : defaultTwoWeeksOut();
 
-  return getActivitiesForCommunity(query.communityId, { from, to });
+  return getActivitiesForCommunity(query.communityId, { from, to }, userId);
 }
 
 function defaultTwoWeeksOut(): Date {

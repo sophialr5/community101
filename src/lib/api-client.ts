@@ -3,10 +3,16 @@
 import type {
   ActivitiesQueryInput,
   CreateAttendanceInput,
+  CreatePostInput,
   FeedQueryInput,
   PatchActivityInput,
   PatchOccurrenceInput,
 } from "@/lib/api/schemas";
+import type { listActivities, patchActivity } from "@/lib/api/handlers/activities";
+import type { getOccurrence, patchOccurrence } from "@/lib/api/handlers/occurrences";
+import type { listFeed } from "@/lib/api/handlers/feed";
+import type { createAttendance } from "@/lib/api/handlers/attendance";
+import type { createPost } from "@/lib/api/handlers/posts";
 
 export class ApiError extends Error {
   constructor(
@@ -51,19 +57,35 @@ function toQueryString(params: Record<string, string | number | undefined>): str
 
 export const apiClient = {
   createAttendance: (input: CreateAttendanceInput) =>
-    request("/api/attendance", { method: "POST", body: JSON.stringify(input) }),
+    request<Awaited<ReturnType<typeof createAttendance>>>("/api/attendance", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
 
-  deleteAttendance: (id: string) => request(`/api/attendance/${id}`, { method: "DELETE" }),
+  deleteAttendance: (id: string) => request<{ id: string }>(`/api/attendance/${id}`, { method: "DELETE" }),
 
-  listActivities: (query: ActivitiesQueryInput) => request(`/api/activities?${toQueryString(query)}`),
+  listActivities: (query: ActivitiesQueryInput) =>
+    request<Awaited<ReturnType<typeof listActivities>>>(`/api/activities?${toQueryString(query)}`),
 
   patchActivity: (id: string, patch: PatchActivityInput) =>
-    request(`/api/activities/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+    request<Awaited<ReturnType<typeof patchActivity>>>(`/api/activities/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
 
-  getOccurrence: (id: string) => request(`/api/occurrences/${id}`),
+  getOccurrence: (id: string) => request<Awaited<ReturnType<typeof getOccurrence>>>(`/api/occurrences/${id}`),
 
   patchOccurrence: (id: string, patch: PatchOccurrenceInput) =>
-    request(`/api/occurrences/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
+    request<Awaited<ReturnType<typeof patchOccurrence>>>(`/api/occurrences/${id}`, {
+      method: "PATCH",
+      body: JSON.stringify(patch),
+    }),
 
-  listFeed: (query: FeedQueryInput) => request(`/api/feed?${toQueryString(query)}`),
+  listFeed: (query: FeedQueryInput) => request<Awaited<ReturnType<typeof listFeed>>>(`/api/feed?${toQueryString(query)}`),
+
+  createPost: (input: CreatePostInput) =>
+    request<Awaited<ReturnType<typeof createPost>>>("/api/posts", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
 };

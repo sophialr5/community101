@@ -75,6 +75,21 @@ Also smoke-tested the real route wiring against the running dev server (not just
 
 **Next up:** Phase 7 — Frontend. This is the first phase with something to actually look at in the browser. Doesn't need anything from you before starting, but will need you at a browser to look at it.
 
+**Aug 5, 2026** — Phase 7 done: all four tabs, the "I'm in" loop, organizer controls, manual posts, polling, and the invite-link join flow (all itemized above under Phase 7). Verified live in a real browser (Claude in Chrome), not just type-checked and unit-tested, per this project's own rule that UI changes need actual browser verification. Two real bugs found and fixed during that pass — worth remembering, since neither would have been caught by `npm test`:
+
+1. **A real hydration mismatch**, caught by Next.js's own dev-overlay error panel: `InviteLinkCard` computed its URL via `window.location.origin`, which is `undefined` during server render and the real origin on the client — textbook version of the exact example in Next's own hydration-error docs. Fixed by computing the full invite URL server-side (`group/page.tsx` reads the `host` header via `next/headers`) and passing it down as a prop, instead of branching on `typeof window` client-side at all.
+2. **A latent locale-formatting bug**, found by grepping for the pattern after the first bug turned up the report's own list of hydration-mismatch causes ("date formatting in a user's locale which doesn't match the server"): every `toLocaleString()` call in a Client Component (`activities-list.tsx`, `occurrence-detail.tsx`, `feed-section.tsx`) used the runtime's default locale (`undefined`), which is a real hydration risk for anyone whose browser locale differs from the server's — it just hadn't manifested yet in this specific test environment. Fixed by passing an explicit `"en-US"` everywhere, including in the Profile page's Server-Component-only formatter, for consistency even though that one isn't actually hydration-sensitive.
+
+Also confirmed live: real "I'm in" click creates an actual Google Calendar event (`calendarSyncStatus: SYNCED`, real `gcalEventId`, checked directly in the DB), un-marking deletes it, the post composer round-trips through the real `POST /api/posts` endpoint, sign-out/sign-in both work, and the mobile layout (tested at 390×844 via browser automation, not an actual phone) has no overflow issues on any of the four tabs. `npm test` (61/61) and `eslint` both clean throughout.
+
+**Known gaps, not silently skipped:**
+- Organizer controls are gated correctly (confirmed hidden for a non-organizer, and the underlying `patchActivity`/`patchOccurrence` logic is fully tested in Phase 6) but never visually verified in the browser as an organizer, since that would need signing in as `organizer@example.com`, which has no real Google account.
+- Mobile layout was checked at a phone-sized viewport, not on an actual physical phone — this tracker item technically asked for the latter.
+- Reply/like on feed posts (mvp-spec §4 MVP scope) has no endpoints or UI yet — Phase 6 never itemized them either. Worth a conscious decision on when this gets built, not assumed to be covered.
+- Interests/availability on the Profile tab (mvp-spec §6) were deliberately left out — Phase 7's own tracker checklist scoped Profile down to just the upcoming-attendance list.
+
+**Next up:** Phase 8 — Scheduled jobs (cron): weekly Occurrence generation, Eventbrite cache refresh, the Attendance retry sweep. Needs `CRON_SECRET` in `.env` (currently a placeholder) before the protected Route Handler can be tested for real, and an Eventbrite API key for the cache-refresh piece specifically.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -166,16 +181,18 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 
 → *mvp-spec.md* §6, *architecture.md* Components
 
-- [ ] Server Component: Activities tab, initial render via `getActivitiesForCommunity`
-- [ ] Server Component: Feed tab, initial render via `getFeedForCommunity`
-- [ ] Server Component: Profile tab, via `getUpcomingAttendanceForUser`
-- [ ] Server Component: Group tab (members + invite link)
-- [ ] Client Component: "I'm in" / un-mark button → `apiClient`
-- [ ] Client Component: organizer edit/cancel controls
-- [ ] Client Component: manual post creation ("anyone want to…")
-- [ ] Polling wired: Occurrence detail (~15s), Activities list (~15s), Feed (~20s)
-- [ ] Polling paused on `visibilitychange` when tab isn't focused
-- [ ] Mobile-first responsive pass — this is the primary surface, test on an actual phone, not just a resized browser
+- [x] Server Component: Activities tab, initial render via `getActivitiesForCommunity` — `src/app/(app)/activities/page.tsx`
+- [x] Server Component: Feed tab, initial render via `getFeedForCommunity` — `src/app/(app)/feed/page.tsx`
+- [x] Server Component: Profile tab, via `getUpcomingAttendanceForUser` — `src/app/(app)/profile/page.tsx`
+- [x] Server Component: Group tab (members + invite link) — `src/app/(app)/group/page.tsx`; needed a new `getCommunityMembers` in `src/lib/data/community.ts`
+- [x] Client Component: "I'm in" / un-mark button → `apiClient` — `src/components/attend-button.tsx`; verified live against a real Google Calendar (real event created on "I'm in", real delete on un-mark, `calendarSyncStatus: SYNCED` confirmed in the DB)
+- [x] Client Component: organizer edit/cancel controls — `src/components/organizer-controls.tsx` (both edit-the-Activity and cancel-this-Occurrence, mvp-spec §4's two separate organizer powers)
+- [x] Client Component: manual post creation ("anyone want to…") — `src/components/feed-section.tsx`. Needed a real gap-fill first: Phase 6 never built a way to create posts at all — added `POST /api/posts` (schema, handler, route, apiClient method, test) following the exact same pattern as the rest of Phase 6, since architecture.md mandates Route Handlers over Server Actions for every mutation
+- [x] Polling wired: Occurrence detail (~15s), Activities list (~15s), Feed (~20s) — SWR in each Client Component, `fallbackData` seeded from the Server Component's initial render
+- [x] Polling paused on `visibilitychange` when tab isn't focused — SWR's `refreshWhenHidden` defaults to `false`; no extra code needed, confirmed by reading the type definitions
+- [x] Mobile-first responsive pass — this is the primary surface, test on an actual phone, not just a resized browser — tested via browser automation at 390×844 (iPhone-width); **not tested on an actual physical phone**, worth doing before the real pilot
+
+**Also built, not originally itemized:** the invite-link join flow (`src/app/invite/[code]/page.tsx`, resolving the open "auto-join vs. confirm screen" decision to confirm-screen), the signed-out landing page and sign-in (`src/app/page.tsx`), the bottom tab nav (`src/components/nav-bar.tsx`), and `src/lib/page-session.ts` (shared auth+community guard every page needs). All of Phase 7 needed a real signed-in test user with a community membership to render anything at all — the real Google account (`sophialreed5@gmail.com`) had no `Membership` row yet, so the invite flow got built and exercised for real as the first thing in this phase, not as an afterthought.
 
 ## Phase 8 — Scheduled jobs (cron)
 

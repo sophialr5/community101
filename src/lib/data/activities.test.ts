@@ -31,4 +31,28 @@ describe("getActivitiesForCommunity", () => {
 
     expect(runClub?.nextOccurrence).toBeNull();
   });
+
+  it("reports viewerIsAttending only when a viewerUserId is given", async () => {
+    const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+    const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } }); // seeded attendee
+    const organizer = await prisma.user.findUniqueOrThrow({ where: { email: "organizer@example.com" } }); // not attending
+    const from = new Date();
+    const to = new Date();
+    to.setUTCDate(to.getUTCDate() + 14);
+
+    const withoutViewer = await getActivitiesForCommunity(community.id, { from, to });
+    expect(withoutViewer.find((a) => a.title === "Thursday Morning Run Club")?.nextOccurrence?.viewerIsAttending).toBe(
+      undefined
+    );
+
+    const asMember = await getActivitiesForCommunity(community.id, { from, to }, member.id);
+    const memberNext = asMember.find((a) => a.title === "Thursday Morning Run Club")?.nextOccurrence;
+    expect(memberNext?.viewerIsAttending).toBe(true);
+    expect(memberNext?.viewerAttendanceId).not.toBeNull();
+
+    const asOrganizer = await getActivitiesForCommunity(community.id, { from, to }, organizer.id);
+    const organizerNext = asOrganizer.find((a) => a.title === "Thursday Morning Run Club")?.nextOccurrence;
+    expect(organizerNext?.viewerIsAttending).toBe(false);
+    expect(organizerNext?.viewerAttendanceId).toBeNull();
+  });
 });

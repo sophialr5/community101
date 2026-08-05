@@ -36,3 +36,10 @@ export const feedQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 export type FeedQueryInput = z.infer<typeof feedQuerySchema>;
+
+export const createPostSchema = z.object({
+  communityId: z.string().min(1),
+  body: z.string().min(1).max(2000),
+  occurrenceId: z.string().min(1).optional(),
+});
+export type CreatePostInput = z.infer<typeof createPostSchema>;
