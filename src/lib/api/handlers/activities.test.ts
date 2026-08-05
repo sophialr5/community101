@@ -18,6 +18,37 @@ describe("listActivities", () => {
 
     await expect(listActivities(outsider.id, { communityId: community.id })).rejects.toBeInstanceOf(ForbiddenError);
   });
+
+  it("dateRange preset takes precedence over explicit from/to when both are given", async () => {
+    const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+    const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+
+    // An explicit range far enough out to exclude everything if it were the one that
+    // won — proves dateRange overrides it, without depending on what day "today" is.
+    const farFuture = new Date();
+    farFuture.setUTCDate(farFuture.getUTCDate() + 500);
+
+    const activities = await listActivities(member.id, {
+      communityId: community.id,
+      dateRange: "ALL_UPCOMING",
+      from: farFuture.toISOString(),
+      to: farFuture.toISOString(),
+    });
+
+    const runClub = activities.find((a) => a.title === "Thursday Morning Run Club");
+    expect(runClub?.nextOccurrence).not.toBeNull();
+  });
+
+  it("passes category and timeOfDay filters through to the data layer", async () => {
+    const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+    const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+
+    const social = await listActivities(member.id, { communityId: community.id, category: "SOCIAL" });
+    expect(social.some((a) => a.title === "Thursday Morning Run Club")).toBe(false);
+
+    const evening = await listActivities(member.id, { communityId: community.id, timeOfDay: "EVENING" });
+    expect(evening.some((a) => a.title === "Thursday Morning Run Club")).toBe(false);
+  });
 });
 
 // Dedicated Activity, not the shared "Thursday Morning Run Club" seed fixture other

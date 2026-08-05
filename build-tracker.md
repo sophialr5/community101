@@ -140,6 +140,15 @@ UI: a "Delete activity" button in `OrganizerControls`, gated behind `window.conf
 
 103 tests, all passing (up from 90). Sanity-checked the `timeOfDay` filter the usual way (had it ignore the bucket entirely, confirmed the EVENING-exclusion test failed with a real diff, reverted).
 
+**Aug 5, 2026 (evening, cont'd)** — Asked to make sure the filtering work was fully reflected in the docs and tests, not just the tracker. Found a real gap doing that check: `architecture.md` — the actual design document, not just this tracker — still showed `getActivitiesForCommunity`'s old two-arg signature and had no mention of the filter system at all, even though its "Data access" section is exactly where this belongs. This tracker got updated when the feature shipped; the architecture doc didn't, which is backwards per this project's own stated convention (spec docs updated first, tracker reflects it after — not the other way around). Fixed:
+- `architecture.md`'s Data access section: updated function signature, added a paragraph on the filter system (the additive three-touch-point design, why `timeOfDay` needs application-code matching instead of a Prisma `where` clause, and the "excluded entirely, not returned with `nextOccurrence: null`" rule caught live earlier today).
+- `architecture.md`'s Decision log: added the `Activity.category` freeform-to-fixed-enum decision, matching the level other real decisions get recorded at.
+- `mvp-spec.md` §6 already got its filtering row updated in the same-day commit; left as-is, just double-checked it's accurate.
+
+Also closed a real test gap while checking: `listActivities`' precedence logic (`dateRange` preset overrides explicit `from`/`to`, which overrides the default) had zero coverage anywhere — `activity-filters.test.ts` only tests the pure `resolveDateRangePreset` function, and `activities.test.ts` (data layer) only tests `getActivitiesForCommunity` directly, never through the handler that actually does the precedence resolution. Added a test for that, plus one confirming `listActivities` actually forwards `category`/`timeOfDay` through to the data layer rather than dropping them. Sanity-checked the precedence test the usual way (flipped which side wins, confirmed a real failure, reverted).
+
+105 tests, all passing.
+
 **Next up:** Phase 9 — Error handling & observability. Same as above otherwise.
 
 ## Phase 0 — Project setup

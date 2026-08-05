@@ -20,6 +20,7 @@ Companion to `mvp-spec.md`. This covers how the pieces fit together and why, not
 - **The Activities list and Feed poll for live updates too, not just the Occurrence detail view.** Consistent live-updating feel across the app rather than only inside a detail page — two more lean polling endpoints, each backed by its own shared, deliberately non-duplicated data-access function (see "Data access").
 - **List and detail views get separate, differently-scoped data-access functions rather than one shared function for everything.** Consolidation stops at "same shape, multiple callers" — extending it to "different shapes, one function" would just relocate the over-fetching problem instead of fixing it.
 - **Sign in with Apple is deferred entirely, not added alongside Google now.** Apple has no third-party OAuth Calendar API, so Apple sign-in without a calendar answer would let people sign up with no path to the core loop. See "Deferred: Sign in with Apple."
+- **`Activity.category` is a fixed, small enum, not freeform text.** Was freeform originally; converted once the Activities tab needed a type filter. A fixed set is what makes the filter UI a handful of chips instead of a dropdown of dozens of near-duplicate strings — the trade-off is organizers/importers can't invent their own category, only pick from `FITNESS` / `OUTDOORS` / `ARTS_CULTURE` / `SOCIAL` / `OTHER`. See "Data access."
 
 ## System overview
 
@@ -90,7 +91,7 @@ Every read pattern the app actually has gets **one** function, reused by every c
 | Function | Returns | Callers |
 |---|---|---|
 | `getOccurrenceWithAttendance(occurrenceId)` | One Occurrence, full attendee list | Occurrence detail Server Component; `GET /api/occurrences/:id` polling |
-| `getActivitiesForCommunity(communityId, { from, to })` | Activities + next Occurrence + attendance **count** + up to 3 friend avatars — not full attendee records | Activities tab Server Component; `GET /api/activities` polling |
+| `getActivitiesForCommunity(communityId, { from, to }, viewerUserId?, filters?)` | Activities + next Occurrence + attendance **count** + up to 3 friend avatars — not full attendee records | Activities tab Server Component; `GET /api/activities` polling |
 | `getFeedForCommunity(communityId, { cursor, limit })` | Paginated Attendance + Post entries, reverse-chron | Feed Server Component; `GET /api/feed` polling |
 | `getUpcomingAttendanceForUser(userId)` | The signed-in user's own future Attendance rows | Profile tab Server Component |
 
@@ -103,6 +104,8 @@ Writes get the same treatment: `POST /api/attendance`, the cron retry sweep (`ca
 - `getFeedForCommunity` is cursor-paginated (e.g. 20 items per page), not "everything, reverse-chron."
 
 **No N+1 queries.** `getActivitiesForCommunity` returns multiple Activities, each needing its next Occurrence and an attendance count — the trap is a loop that queries once per Activity. It has to be one batched query (a single Prisma call with the right `include`/aggregate) that returns everything the list needs in one round trip.
+
+**Activities tab filtering** (`filters?: { category?, timeOfDay? }`, `src/lib/data/activity-filters.ts`; date range is a separate preset resolved by the caller into the existing `{ from, to }` bound, not a new param on this function). Additive by design — each filter is one optional field plus one query/match branch, not a generic plugin system, so adding one later touches: the preset/bucket definition and its resolve/match function in `activity-filters.ts`, one optional field on `ActivitiesQueryInput` (`schemas.ts`), one more branch here. `category` pushes into the Prisma `where`; `timeOfDay` can't (Prisma has no "hour in a given timezone" query operator), so occurrences are fetched bounded (`take: 20`, not unbounded) and matched in application code instead. One non-obvious rule: when a `timeOfDay` filter is active and none of an Activity's occurrences in the window match, the Activity is dropped from the results entirely rather than returned with `nextOccurrence: null` — the latter briefly shipped and looked like a bug (a blank card with no time/button) rather than "no evening events," caught live and fixed. Without an active `timeOfDay` filter, an Activity with nothing scheduled in the window still returns with `nextOccurrence: null` — pre-existing, unrelated behavior, left alone.
 
 **A shared "safe" user projection.** Anywhere a `User` gets joined into a result — attendee avatars, feed authorship, group member lists — the query uses one constant, not an ad hoc `include`:
 
