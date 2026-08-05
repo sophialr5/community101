@@ -5,6 +5,7 @@ import type {
   CreateAttendanceInput,
   CreatePostInput,
   FeedQueryInput,
+  ImportLinkInput,
   PatchActivityInput,
   PatchOccurrenceInput,
 } from "@/lib/api/schemas";
@@ -13,6 +14,7 @@ import type { getOccurrence, patchOccurrence } from "@/lib/api/handlers/occurren
 import type { listFeed } from "@/lib/api/handlers/feed";
 import type { createAttendance } from "@/lib/api/handlers/attendance";
 import type { createPost } from "@/lib/api/handlers/posts";
+import type { importActivityFromLink } from "@/lib/api/handlers/import-link";
 
 export class ApiError extends Error {
   constructor(
@@ -85,6 +87,12 @@ export const apiClient = {
 
   createPost: (input: CreatePostInput) =>
     request<Awaited<ReturnType<typeof createPost>>>("/api/posts", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  importActivityFromLink: (input: ImportLinkInput) =>
+    request<Awaited<ReturnType<typeof importActivityFromLink>>>("/api/activities/import-link", {
       method: "POST",
       body: JSON.stringify(input),
     }),

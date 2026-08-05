@@ -111,6 +111,12 @@ Messaging and Subscription tabs from the original sketch are dropped for the pil
 
 **Eventbrite API.** Now a secondary source: free tier, useful for filling in real one-off races, charity runs, and outdoor festivals around NYC, but no longer the backbone of the content the original draft assumed.
 
+**One-off event sourcing, revised (Phase 8 build, Aug 2026).** Checked during the build: Eventbrite's public "search all events by location" API was restricted around 2019, and neither Luma nor Partiful offer a comparable public API either — Luma's is unofficial/undocumented, Partiful has none at all. None of the three actually support the "pull real events near NYC" plan this section originally assumed with a free key. Revised to two platform-agnostic mechanisms instead of chasing any one platform's API:
+- **Paste-link import** (built): someone pastes a URL to an event they found — on Luma, Partiful, Eventbrite, anywhere — and the app fetches that single page's own public structured data (schema.org `Event` markup, or OpenGraph tags as a fallback; the same metadata a page publishes so it looks good when shared on iMessage/Twitter) to create a one-off Activity. One fetch of a page a real person chose to share, not bulk scraping.
+- **Calendar-feed subscription** (direction only, not yet built — platform iCal availability needs verification first, same as the Eventbrite lesson): subscribe once to a community/organizer's public iCal feed (where one exists) so new events flow in automatically via the same daily cron already generating `WEEKLY` Activity occurrences, rather than needing someone to paste every individual link.
+
+Eventbrite's actual bulk-search API integration (`src/lib/eventbrite/refresh-cache.ts`) is built but unwired pending real access verification — see `architecture.md` and `build-tracker.md` for the full detail.
+
 **Suggested stack.** For a solo web build: Next.js on Vercel, Postgres via Supabase (also gives you auth if you don't want to hand-roll Google OAuth), a daily cron job that generates the next Occurrence for each recurring Activity and refreshes a light Eventbrite cache for one-off races. Nothing here needs to be fancy — the pilot's job is to test the loop, not the infrastructure.
 
 ## 9. How you'll know it's working

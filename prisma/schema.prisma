@@ -123,6 +123,7 @@ enum ActivitySource {
   MANUAL
   COMMUNITY
   EVENTBRITE
+  IMPORTED_LINK // paste-link importer — see architecture.md "External event import"
 }
 
 model Activity {

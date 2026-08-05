@@ -14,6 +14,7 @@
     "@neondatabase/serverless": "^1.1.0",
     "@prisma/adapter-neon": "^7.9.1",
     "@prisma/client": "^7.9.1",
+    "cheerio": "^1.2.0",
     "googleapis": "^174.0.0",
     "next": "16.3.0",
     "next-auth": "^5.0.0-beta.32",

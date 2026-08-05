@@ -28,3 +28,12 @@ export class NotFoundError extends AppError {
     super(message, "NOT_FOUND", 404);
   }
 }
+
+// Distinct from zod's VALIDATION_ERROR (422) — that's for malformed input shape; this
+// is for input that's shaped correctly but couldn't actually be fulfilled (e.g. a
+// pasted link with no parseable event date).
+export class UnprocessableError extends AppError {
+  constructor(message = "Couldn't process this request") {
+    super(message, "UNPROCESSABLE", 422);
+  }
+}

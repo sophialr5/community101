@@ -43,3 +43,9 @@ export const createPostSchema = z.object({
   occurrenceId: z.string().min(1).optional(),
 });
 export type CreatePostInput = z.infer<typeof createPostSchema>;
+
+export const importLinkSchema = z.object({
+  communityId: z.string().min(1),
+  url: z.string().url(),
+});
+export type ImportLinkInput = z.infer<typeof importLinkSchema>;
