@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
-import { listActivities, patchActivity } from "@/lib/api/handlers/activities";
+import { listActivities, patchActivity, deleteActivity } from "@/lib/api/handlers/activities";
 import { ForbiddenError } from "@/lib/errors";
 
 describe("listActivities", () => {
@@ -61,5 +61,63 @@ describe("patchActivity", () => {
     await expect(patchActivity(memberId, activityId, { location: "Hijacked" })).rejects.toBeInstanceOf(
       ForbiddenError
     );
+  });
+});
+
+describe("deleteActivity", () => {
+  it("rejects a non-organizer member, without deleting anything", async () => {
+    const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+    const organizer = await prisma.user.findUniqueOrThrow({ where: { email: "organizer@example.com" } });
+    const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+
+    const activity = await prisma.activity.create({
+      data: {
+        communityId: community.id,
+        organizerId: organizer.id,
+        title: "Delete Rejection Test Activity",
+        category: "test",
+        location: "Nowhere",
+        recurrence: "ONE_OFF",
+      },
+    });
+
+    try {
+      await expect(deleteActivity(member.id, activity.id)).rejects.toBeInstanceOf(ForbiddenError);
+      const stillExists = await prisma.activity.findUnique({ where: { id: activity.id } });
+      expect(stillExists).not.toBeNull();
+    } finally {
+      await prisma.activity.delete({ where: { id: activity.id } });
+    }
+  });
+
+  it("deletes the activity, its occurrences, and its attendances (no linked Google account, so no live calendar call)", async () => {
+    const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+    const organizer = await prisma.user.findUniqueOrThrow({ where: { email: "organizer@example.com" } });
+    const outsider = await prisma.user.findUniqueOrThrow({ where: { email: "outsider@example.com" } });
+
+    const activity = await prisma.activity.create({
+      data: {
+        communityId: community.id,
+        organizerId: organizer.id,
+        title: "Delete Success Test Activity",
+        category: "test",
+        location: "Nowhere",
+        recurrence: "ONE_OFF",
+      },
+    });
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + 1000); // far isolated
+    date.setUTCHours(0, 0, 0, 0);
+    const occurrence = await prisma.occurrence.create({
+      data: { activityId: activity.id, date, startsAt: date },
+    });
+    // outsider@example.com has no linked Google Account, so this attendance has no
+    // gcalEventId — the calendar-cleanup loop in deleteActivity finds nothing to call.
+    await prisma.attendance.create({ data: { userId: outsider.id, occurrenceId: occurrence.id } });
+
+    await deleteActivity(organizer.id, activity.id);
+
+    expect(await prisma.activity.findUnique({ where: { id: activity.id } })).toBeNull();
+    expect(await prisma.occurrence.findUnique({ where: { id: occurrence.id } })).toBeNull();
   });
 });

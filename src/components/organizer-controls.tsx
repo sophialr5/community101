@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api-client";
 
 // mvp-spec §4: "Only the Activity's organizer can edit weekly details or cancel a
@@ -17,6 +18,7 @@ export function OrganizerControls({
   };
   onChange?: () => void;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -30,6 +32,19 @@ export function OrganizerControls({
       try {
         await action();
         onChange?.();
+      } catch (err) {
+        setError(err instanceof ApiError ? err.message : "Something went wrong — try again");
+      }
+    });
+  }
+
+  function deleteActivity() {
+    if (!window.confirm(`Delete "${occurrence.activity.title}" entirely? This can't be undone.`)) return;
+    setError(null);
+    startTransition(async () => {
+      try {
+        await apiClient.deleteActivity(occurrence.activity.id);
+        router.push("/activities"); // this occurrence no longer exists
       } catch (err) {
         setError(err instanceof ApiError ? err.message : "Something went wrong — try again");
       }
@@ -62,6 +77,14 @@ export function OrganizerControls({
         )}
         <button type="button" onClick={() => setEditing((v) => !v)} className="text-sm underline">
           {editing ? "Close edit" : "Edit activity"}
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={deleteActivity}
+          className="text-sm text-red-600 underline disabled:opacity-50 dark:text-red-400"
+        >
+          Delete activity
         </button>
       </div>
 

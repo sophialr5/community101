@@ -118,6 +118,16 @@ Verified live against a real Eventbrite event page (found by browsing Eventbrite
 
 **Next up:** Phase 9 — Error handling & observability. Same as above otherwise.
 
+**Aug 5, 2026 (later still)** — You asked whether anyone should be able to paste a link, which surfaced a real, independent gap: there was no way to remove an Activity at all, imported or manual. Decided: any community member can still import a link (matches manual posts — the trusted-friend-group model, not the organizer-only model used for editing/canceling the community's own core activities), and built the missing delete capability.
+
+`DELETE /api/activities/:id`, gated by `requireOrganizer` — consistent with edit/cancel already being organizer-only, deleting is the one destructive action here. The real subtlety: deleting an Activity cascades to its Occurrences and Attendances at the DB level (`onDelete: Cascade`), which would silently orphan any real Google Calendar events those Attendances created if the cascade just ran on its own. `deleteActivity` cleans those up first — same "delete the calendar event before the DB row" discipline `removeAttendance` already follows for a single un-mark, just applied across every Attendance under the Activity before the cascade fires.
+
+UI: a "Delete activity" button in `OrganizerControls`, gated behind `window.confirm()` since it's irreversible. Verified live (asked first; you said yes): created a real Google Calendar event, deleted the whole test Activity through the real handler, confirmed the event was actually gone (not just the DB row) by re-deleting it and getting the idempotent already-gone response. Did **not** click the delete button through browser automation — a native `confirm()` dialog blocks the automation session per its own guidance — so the UI wiring is confirmed by type-check/lint/code review, while the actual delete-and-cleanup logic is confirmed by both the automated test suite and this live check.
+
+90 tests, all passing. Sanity-checked the organizer-rejection test the usual way (disabled the check, confirmed the test caught the resulting mismatch — the test's own cleanup failed because the row had already been deleted when it shouldn't have been — reverted).
+
+**Next up:** Phase 9 — Error handling & observability. Same as above otherwise.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)

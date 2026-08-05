@@ -75,6 +75,8 @@ export const apiClient = {
       body: JSON.stringify(patch),
     }),
 
+  deleteActivity: (id: string) => request<{ id: string }>(`/api/activities/${id}`, { method: "DELETE" }),
+
   getOccurrence: (id: string) => request<Awaited<ReturnType<typeof getOccurrence>>>(`/api/occurrences/${id}`),
 
   patchOccurrence: (id: string, patch: PatchOccurrenceInput) =>
