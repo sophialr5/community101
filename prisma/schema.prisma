@@ -128,17 +128,29 @@ enum ActivitySource {
 model Activity {
   id          String             @id @default(cuid())
   communityId String
-  organizerId String // only this user can edit/cancel — see architecture.md Authorization
+  // Nullable as of Phase 8 — Eventbrite-sourced activities have no real app User
+  // organizing them. requireOrganizer's `activity.organizerId !== userId` check
+  // already rejects everyone correctly when this is null, no special-casing needed.
+  organizerId String? // only this user can edit/cancel — see architecture.md Authorization
   title       String
   category    String
   location    String
   recurrence  ActivityRecurrence
   dayOfWeek   Int? // set when recurrence = WEEKLY
-  source      ActivitySource     @default(MANUAL)
-  createdAt   DateTime           @default(now())
+  // "HH:mm", 24-hour, wall-clock time in America/New_York (mvp-spec is NYC-scoped).
+  // Added in Phase 8 — the cron job generating future Occurrence rows for a WEEKLY
+  // Activity needs a canonical time-of-day, which nothing on this model captured
+  // before (only Occurrence.startsAt did, per-instance). See lib/timezone.ts for the
+  // known DST limitation in how this gets converted to a UTC Occurrence.startsAt.
+  defaultStartTime String?
+  source           ActivitySource @default(MANUAL)
+  // Eventbrite's event ID, for idempotent upserts on cache refresh — only set when
+  // source = EVENTBRITE. Added in Phase 8; nothing else needed it before.
+  externalId       String?        @unique
+  createdAt        DateTime       @default(now())
 
   community   Community    @relation(fields: [communityId], references: [id], onDelete: Cascade)
-  organizer   User         @relation("ActivityOrganizer", fields: [organizerId], references: [id])
+  organizer   User?        @relation("ActivityOrganizer", fields: [organizerId], references: [id])
   occurrences Occurrence[]
 }
 

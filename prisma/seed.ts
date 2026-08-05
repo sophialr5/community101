@@ -1,5 +1,27 @@
 import { prisma } from "@/lib/prisma";
 
+// Next/most-recent occurrence of a given dayOfWeek, always strictly in the future/past
+// (never "today") so tests don't hit same-day edge cases. Fixed in Phase 8: the
+// original "+3 days" / "-7 days" offsets didn't actually land on the Activity's real
+// dayOfWeek (4 = Thursday) — harmless until Phase 8's dayOfWeek-aware cron job started
+// generating the *real* upcoming Thursdays, which were earlier and attendee-less,
+// breaking "next occurrence" assumptions all over the existing test suite.
+function nextDateForDayOfWeek(dayOfWeek: number, from: Date = new Date()): Date {
+  const date = new Date(from);
+  date.setUTCHours(0, 0, 0, 0);
+  const diff = (dayOfWeek - date.getUTCDay() + 7) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() + diff);
+  return date;
+}
+
+function mostRecentPastDateForDayOfWeek(dayOfWeek: number, from: Date = new Date()): Date {
+  const date = new Date(from);
+  date.setUTCHours(0, 0, 0, 0);
+  const diff = (date.getUTCDay() - dayOfWeek + 7) % 7 || 7;
+  date.setUTCDate(date.getUTCDate() - diff);
+  return date;
+}
+
 async function main() {
   const community = await prisma.community.upsert({
     where: { inviteCode: "pilot-community" },
@@ -47,29 +69,34 @@ async function main() {
     });
   }
 
-  const activity =
-    (await prisma.activity.findFirst({
-      where: { communityId: community.id, title: "Thursday Morning Run Club" },
-    })) ??
-    (await prisma.activity.create({
-      data: {
-        communityId: community.id,
-        organizerId: organizer.id,
-        title: "Thursday Morning Run Club",
-        category: "running",
-        location: "Central Park, Engineers' Gate",
-        recurrence: "WEEKLY",
-        dayOfWeek: 4, // Thursday
-      },
-    }));
+  const existingActivity = await prisma.activity.findFirst({
+    where: { communityId: community.id, title: "Thursday Morning Run Club" },
+  });
+  // Explicit update, not just find-or-create — a plain findFirst ?? create never
+  // backfills new fields (defaultStartTime) onto a row that already existed from an
+  // earlier seed run, which is exactly what happened the first time this ran here.
+  const activity = existingActivity
+    ? await prisma.activity.update({
+        where: { id: existingActivity.id },
+        data: { defaultStartTime: "07:00" },
+      })
+    : await prisma.activity.create({
+        data: {
+          communityId: community.id,
+          organizerId: organizer.id,
+          title: "Thursday Morning Run Club",
+          category: "running",
+          location: "Central Park, Engineers' Gate",
+          recurrence: "WEEKLY",
+          dayOfWeek: 4, // Thursday
+          defaultStartTime: "07:00", // America/New_York wall-clock — matches the Occurrence times below
+        },
+      });
 
-  // A few days out, well inside any reasonable Phase 4 { from, to } test window.
-  // Computed relative to "now" each run, not a fixed date — re-running seed on a
-  // different day creates a new Occurrence rather than reusing a stale one, which is
-  // fine at pilot scale (old rows don't break anything, just accumulate).
-  const occurrenceDate = new Date();
-  occurrenceDate.setUTCDate(occurrenceDate.getUTCDate() + 3);
-  occurrenceDate.setUTCHours(0, 0, 0, 0);
+  // The next real Thursday (the Activity's actual dayOfWeek), well inside any
+  // reasonable Phase 4 { from, to } test window. Computed relative to "now" each run —
+  // stable within the same week, only advances once that Thursday has passed.
+  const occurrenceDate = nextDateForDayOfWeek(4);
   const startsAt = new Date(occurrenceDate);
   startsAt.setUTCHours(11, 0, 0, 0); // 7am ET
 
@@ -86,11 +113,9 @@ async function main() {
     create: { userId: member.id, occurrenceId: occurrence.id },
   });
 
-  // A past Occurrence + member Attendance on it — the negative case for
+  // The most recent past Thursday + member Attendance on it — the negative case for
   // getUpcomingAttendanceForUser's startsAt (not date) filtering decision.
-  const pastOccurrenceDate = new Date();
-  pastOccurrenceDate.setUTCDate(pastOccurrenceDate.getUTCDate() - 7);
-  pastOccurrenceDate.setUTCHours(0, 0, 0, 0);
+  const pastOccurrenceDate = mostRecentPastDateForDayOfWeek(4);
   const pastStartsAt = new Date(pastOccurrenceDate);
   pastStartsAt.setUTCHours(11, 0, 0, 0);
 

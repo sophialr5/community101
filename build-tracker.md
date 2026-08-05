@@ -90,6 +90,22 @@ Also confirmed live: real "I'm in" click creates an actual Google Calendar event
 
 **Next up:** Phase 8 — Scheduled jobs (cron): weekly Occurrence generation, Eventbrite cache refresh, the Attendance retry sweep. Needs `CRON_SECRET` in `.env` (currently a placeholder) before the protected Route Handler can be tested for real, and an Eventbrite API key for the cache-refresh piece specifically.
 
+**Aug 5, 2026** — Phase 8 done except Eventbrite (see checklist above for the full breakdown). Generated `CRON_SECRET` myself, same as `AUTH_SECRET` back in Phase 2 — no external account needed for that piece.
+
+A real, pre-existing bug surfaced by building this: seed data's manually-created "occurrence" was computed as a naive "+3 days from today" offset, never actually checked against the Activity's real `dayOfWeek` (4 = Thursday) — it happened to land on other days of the week depending on when seed last ran, harmless until `generateUpcomingOccurrences` started generating the *real* upcoming Thursdays, which were earlier and attendee-less, and started winning the "next occurrence" query used all over the app (Phase 4's `getActivitiesForCommunity`, Phase 6/7's Activities tab). Fixed `prisma/seed.ts` to compute real next/most-recent Thursdays instead of naive day offsets, cleaned up the six stray/inconsistent `Occurrence` rows that had accumulated from repeated seed runs across different days, reseeded, confirmed the full suite green across two consecutive runs (not a flake).
+
+Sanity-checked the new tests the usual way: disabled `generateUpcomingOccurrences`'s missing-`defaultStartTime` skip logic, confirmed the corresponding test failed for real, reverted.
+
+Both live checks (asked first each time; you said yes both times):
+- **Attendance retry sweep**: created a real FAILED attendance for your account, ran the sweep, confirmed a real Google Calendar event got created and the row marked `SYNCED`, cleaned up the event and the row.
+- Did **not** run a live check for occurrence generation or the cron route's success path — neither makes an external API call, and both are already covered by properly-isolated automated tests. The cron route's success path specifically isn't automated at all: `retryFailedAttendances` is global (not scoped to a test fixture) and could make a real Google Calendar call if *any* `FAILED` attendance with a linked account exists anywhere in the DB at test time — not a safe invariant for a routine `npm test` run to depend on.
+
+**Eventbrite is the one open piece.** Before you go create an Eventbrite developer account: their public "search all events by location" API was restricted around 2019 — a plain free/personal API key most likely can only list events for organizations *you* belong to, not search all public NYC-area events the way the original plan assumed. You chose to have the module built structurally now (`src/lib/eventbrite/refresh-cache.ts`, not wired into `/api/cron`) and verify real access once a key exists, rather than assume the original plan still works — closer to how mvp-spec §2 already caught the same kind of feasibility problem with the original Instagram idea. If it turns out a free key really can't search public events, this is a "revisit the sourcing plan" conversation, not a small fix — worth surfacing early rather than discovering it after building against it further.
+
+67 tests, all passing. `vercel.json` cron config written but unverifiable until Phase 0's Vercel deploy happens.
+
+**Next up:** Phase 9 — Error handling & observability (the Google Calendar error table, already implemented in Phase 5, gets manually simulated here rather than just trusted; the "Reconnect Google Calendar" banner; confirming Vercel's function logs are sufficient). Doesn't need anything from you, though Eventbrite's real-key verification is still an open thread whenever you're ready for it.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)
@@ -198,11 +214,11 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 
 → *architecture.md* Mutation layer (Scheduled jobs), Known limitations
 
-- [ ] Protected Route Handler for cron, checked via `CRON_SECRET` header
-- [ ] Weekly `Occurrence` generation for each `weekly` `Activity` (same date-range bound as `getActivitiesForCommunity`)
-- [ ] Eventbrite cache refresh (secondary source)
-- [ ] Attendance retry sweep: `calendar_sync_status = failed` → retry once
-- [ ] Configure the Vercel Cron schedule (daily)
+- [x] Protected Route Handler for cron, checked via `CRON_SECRET` header — `src/app/api/cron/route.ts`; `CRON_SECRET` generated the same way `AUTH_SECRET` was (no external account needed), now real in `.env`. Verified live against the running dev server: wrong secret and no header both correctly 401
+- [x] Weekly `Occurrence` generation for each `weekly` `Activity` (same date-range bound as `getActivitiesForCommunity`) — `src/lib/cron/generate-occurrences.ts`. Needed a real schema fix first: `Activity` had no time-of-day field at all (only `Occurrence.startsAt` did, per-instance) — added `Activity.defaultStartTime` ("HH:mm", America/New_York wall-clock) via migration. Converting that to UTC uses a **fixed EDT offset, not real IANA timezone rules** (`src/lib/timezone.ts`) — correct through the pilot's Aug–Oct 2026 window, wrong by an hour once DST ends (~Nov 2, 2026); revisit with a real timezone library before then
+- [ ] Eventbrite cache refresh (secondary source) — **structurally built, deliberately not wired into `/api/cron` yet.** `src/lib/eventbrite/refresh-cache.ts` is unverified against the real API: Eventbrite restricted public "search all events by location" access around 2019, so a plain free API key likely can only list an organization's own events, not do the general NYC-area race search this was originally meant to do. You chose to build the skeleton and verify access once you have a real key, rather than assume the original plan still works. Needed two more schema additions to even make sense: `Activity.organizerId` made nullable (Eventbrite activities have no real app-user organizer — `requireOrganizer` already rejects everyone correctly for a null organizer, no special-casing needed) and `Activity.externalId` (unique, for idempotent upserts keyed to Eventbrite's event id)
+- [x] Attendance retry sweep: `calendar_sync_status = failed` → retry once — `src/lib/cron/retry-failed-attendance.ts`. Verified live (asked first; you said yes): created a real FAILED attendance for your account, ran the sweep, confirmed it synced with a real `gcalEventId`, cleaned up the calendar event and the row
+- [x] Configure the Vercel Cron schedule (daily) — `vercel.json`, `0 6 * * *` (6am UTC / 2am EDT, well before anyone's awake). **Code-only** — actually activating it needs a deployed Vercel project, still blocked on Phase 0's "Create Vercel project, link the repo," so this can't be verified end-to-end yet
 
 ## Phase 9 — Error handling & observability
 
