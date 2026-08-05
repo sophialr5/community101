@@ -128,6 +128,20 @@ UI: a "Delete activity" button in `OrganizerControls`, gated behind `window.conf
 
 **Next up:** Phase 9 — Error handling & observability. Same as above otherwise.
 
+**Aug 5, 2026 (evening)** — You asked whether the Activities tab could filter by date/time/type and still show who's going, "so it's not overwhelming." This is actually finishing part of `mvp-spec.md` §6's original design ("filtered by day, category, and 'friends going'") that Phase 7 deliberately deferred — not new scope, a planned piece coming due. You explicitly asked for it to be built so filters are easy to add to or remove later, so the design is intentionally three small, independent, additive pieces rather than a generic framework: `src/lib/data/activity-filters.ts` (presets/buckets + resolve/match functions), one optional field per filter on `ActivitiesQueryInput`, one more `where`/filter branch in `getActivitiesForCommunity`. Adding a fourth filter later touches those three places, nothing else.
+
+**Category went from freeform text to a fixed 5-value enum** (`FITNESS`, `OUTDOORS`, `ARTS_CULTURE`, `SOCIAL`, `OTHER`) — a real decision, not just an implementation detail: freeform text can't drive a small, clean filter-chip UI (you'd get dozens of near-duplicate strings). Migrated by hand, not via Prisma's naive diff (which would've just dropped the column and failed against the one existing row) — mapped `"running"` → `FITNESS`, defaulted anything else to `OTHER`. `OrganizerControls`' category field is a `<select>` now, not free text.
+
+**Date filtering** is four presets (Today / This week / This weekend / All upcoming), not a raw date picker — deliberately, since a calendar widget is its own kind of overwhelming. **Time filtering** is three buckets (Morning / Afternoon / Evening) computed from `Occurrence.startsAt` via the same fixed-EDT-offset logic `src/lib/timezone.ts` already used for the cron job (same known DST limitation, documented there). All three filters combine with AND logic; default (nothing selected) is the existing unfiltered behavior, so today's single-activity pilot data is unaffected either way.
+
+**A real bug found live, not by the automated suite**: filtering by "Evening" left the (7am) Thursday Morning Run Club still showing in the list as a blank card — title and location only, no time, no attend button — instead of disappearing. `getActivitiesForCommunity` was correctly nulling out `nextOccurrence` when no occurrence matched the time bucket, but was still including the *activity itself* in the results array. Confusing in practice: filtering by Evening and seeing a morning run club listed looks like a broken result, not "no evening events here." Fixed by excluding an activity entirely when a `timeOfDay` filter is active and nothing matched — verified live (chip → "Nothing matches these filters," correctly), and added a real test asserting absence from the results array, not just a null `nextOccurrence` (the gap the original test had).
+
+"Who's going" itself wasn't changed — the existing count + preview names (list) and full attendee list (detail page) already answered that; this pass was about filtering the list down, not about attendee visibility.
+
+103 tests, all passing (up from 90). Sanity-checked the `timeOfDay` filter the usual way (had it ignore the bucket entirely, confirmed the EVENING-exclusion test failed with a real diff, reverted).
+
+**Next up:** Phase 9 — Error handling & observability. Same as above otherwise.
+
 ## Phase 0 — Project setup
 
 - [x] Initialize Next.js app (App Router, TypeScript, Tailwind)

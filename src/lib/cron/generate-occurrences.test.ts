@@ -29,7 +29,7 @@ describe("generateUpcomingOccurrences", () => {
         communityId,
         organizerId,
         title: "Cron Test Weekly Activity",
-        category: "test",
+        category: "OTHER",
         location: "Nowhere",
         recurrence: "WEEKLY",
         dayOfWeek: 2, // Tuesday
@@ -59,7 +59,7 @@ describe("generateUpcomingOccurrences", () => {
         communityId,
         organizerId,
         title: "Cron Test No-Time Activity",
-        category: "test",
+        category: "OTHER",
         location: "Nowhere",
         recurrence: "WEEKLY",
         dayOfWeek: 3,

@@ -66,7 +66,7 @@ export async function refreshEventbriteCache(communityId: string) {
         communityId,
         externalId: event.id,
         title: event.name.text,
-        category: "eventbrite",
+        category: "OTHER", // no way to detect the real category from Eventbrite's response
         location: event.venue?.address?.localized_address_display ?? event.venue?.name ?? "TBD",
         recurrence: "ONE_OFF",
         source: "EVENTBRITE",

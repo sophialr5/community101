@@ -55,4 +55,45 @@ describe("getActivitiesForCommunity", () => {
     expect(organizerNext?.viewerIsAttending).toBe(false);
     expect(organizerNext?.viewerAttendanceId).toBeNull();
   });
+
+  // The seeded "Thursday Morning Run Club" is category FITNESS at 7am ET (MORNING) —
+  // stable, well-known values, reused here rather than standing up a new fixture.
+  describe("filters", () => {
+    it("category filter includes a matching category and excludes others", async () => {
+      const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+      const from = new Date();
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 14);
+
+      const fitness = await getActivitiesForCommunity(community.id, { from, to }, undefined, {
+        category: "FITNESS",
+      });
+      expect(fitness.some((a) => a.title === "Thursday Morning Run Club")).toBe(true);
+
+      const social = await getActivitiesForCommunity(community.id, { from, to }, undefined, { category: "SOCIAL" });
+      expect(social.some((a) => a.title === "Thursday Morning Run Club")).toBe(false);
+    });
+
+    it("timeOfDay filter matches MORNING and excludes EVENING for a 7am ET occurrence", async () => {
+      const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+      const from = new Date();
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 14);
+
+      const morning = await getActivitiesForCommunity(community.id, { from, to }, undefined, {
+        timeOfDay: "MORNING",
+      });
+      const runClubMorning = morning.find((a) => a.title === "Thursday Morning Run Club");
+      expect(runClubMorning?.nextOccurrence).not.toBeNull();
+
+      const evening = await getActivitiesForCommunity(community.id, { from, to }, undefined, {
+        timeOfDay: "EVENING",
+      });
+      // Caught live: the activity used to still appear here with a blank card
+      // (nextOccurrence: null) instead of being excluded entirely — confusing when
+      // you've explicitly filtered by time and it looks like a broken result, not "no
+      // evening events." Assert absence, not just a null nextOccurrence.
+      expect(evening.some((a) => a.title === "Thursday Morning Run Club")).toBe(false);
+    });
+  });
 });

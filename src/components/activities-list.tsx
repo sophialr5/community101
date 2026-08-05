@@ -5,33 +5,120 @@ import { useState, useTransition } from "react";
 import useSWR from "swr";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { AttendButton } from "@/components/attend-button";
+import { ACTIVITY_CATEGORIES, ACTIVITY_CATEGORY_LABELS } from "@/lib/activity-categories";
+import {
+  DATE_RANGE_PRESETS,
+  DATE_RANGE_LABELS,
+  TIME_OF_DAY_BUCKETS,
+  TIME_OF_DAY_LABELS,
+  type DateRangePreset,
+  type TimeOfDayBucket,
+} from "@/lib/data/activity-filters";
+import type { ActivityCategory } from "@/generated/prisma/enums";
 import type { listActivities } from "@/lib/api/handlers/activities";
 
 type Activities = Awaited<ReturnType<typeof listActivities>>;
 
+type Filters = {
+  category?: ActivityCategory;
+  dateRange?: DateRangePreset;
+  timeOfDay?: TimeOfDayBucket;
+};
+
 // Server Component renders the initial list; this Client Component takes over polling
 // (~15s, per build-tracker.md Phase 7). SWR's refreshWhenHidden defaults to false, so
 // polling already pauses when the tab isn't focused — no extra visibilitychange code.
-// Combines the list with the link-import form (rather than two separate components,
-// same reasoning as FeedSection) so a successful import can trigger an immediate
-// refresh instead of waiting for the next poll.
+// Combines the list with the link-import form and the filter bar (rather than several
+// separate components, same reasoning as FeedSection) so everything shares one SWR
+// instance and a successful import can trigger an immediate refresh.
 export function ActivitiesList({ communityId, initialData }: { communityId: string; initialData: Activities }) {
-  const { data, mutate } = useSWR(["activities", communityId], () => apiClient.listActivities({ communityId }), {
-    fallbackData: initialData,
-    refreshInterval: 15000,
-  });
+  const [filters, setFilters] = useState<Filters>({});
 
-  const activities = data ?? initialData;
+  const { data, mutate } = useSWR(
+    ["activities", communityId, filters],
+    () => apiClient.listActivities({ communityId, ...filters }),
+    {
+      // Filtered views don't have server-rendered initial data — only the unfiltered
+      // default does. Passing initialData as fallback for every filter combo would
+      // flash the wrong (unfiltered) list for a moment before the real request lands.
+      fallbackData: Object.keys(filters).length === 0 ? initialData : undefined,
+      refreshInterval: 15000,
+    }
+  );
+
+  const activities = data ?? (Object.keys(filters).length === 0 ? initialData : []);
 
   return (
     <div className="flex flex-col">
       <ImportLinkForm communityId={communityId} onImported={() => mutate()} />
+      <FilterBar filters={filters} onChange={setFilters} />
       {activities.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-zinc-500">No activities yet.</p>
+        <p className="px-4 py-8 text-center text-sm text-zinc-500">
+          {Object.keys(filters).length === 0 ? "No activities yet." : "Nothing matches these filters."}
+        </p>
       ) : (
         <ActivitiesListItems activities={activities} onChange={() => mutate()} />
       )}
     </div>
+  );
+}
+
+// Each row is an independent, single-select filter — clicking a selected chip again
+// clears it. Extending this later (a 4th filter) means one more row here plus the
+// corresponding field already threaded through Filters/schemas.ts/activities.ts.
+function FilterBar({ filters, onChange }: { filters: Filters; onChange: (filters: Filters) => void }) {
+  function toggle<K extends keyof Filters>(key: K, value: Filters[K]) {
+    onChange({ ...filters, [key]: filters[key] === value ? undefined : value });
+  }
+
+  return (
+    <div className="flex flex-col gap-2 px-4 pb-2">
+      <div className="flex flex-wrap gap-2">
+        {ACTIVITY_CATEGORIES.map((value) => (
+          <FilterChip key={value} active={filters.category === value} onClick={() => toggle("category", value)}>
+            {ACTIVITY_CATEGORY_LABELS[value]}
+          </FilterChip>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {DATE_RANGE_PRESETS.map((value) => (
+          <FilterChip key={value} active={filters.dateRange === value} onClick={() => toggle("dateRange", value)}>
+            {DATE_RANGE_LABELS[value]}
+          </FilterChip>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {TIME_OF_DAY_BUCKETS.map((value) => (
+          <FilterChip key={value} active={filters.timeOfDay === value} onClick={() => toggle("timeOfDay", value)}>
+            {TIME_OF_DAY_LABELS[value]}
+          </FilterChip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full px-3 py-1 text-xs font-medium ${
+        active
+          ? "bg-foreground text-background"
+          : "border border-black/15 text-foreground dark:border-white/20"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

@@ -82,7 +82,7 @@ Nothing in the "cut" list is wrong — it's mostly right, for a later version wi
 | Tab | What's on it |
 |---|---|
 | **Feed** | Reverse-chron: friends marking "I'm in" on this week's runs/games/meetups, manual posts, likes/replies |
-| **Activities** | Recurring clubs & meetups (primary) plus one-off posts and races (secondary), filtered by day, category, and "friends going" |
+| **Activities** | Recurring clubs & meetups (primary) plus one-off posts and races (secondary), filtered by day/time and category (built — see `build-tracker.md`, Aug 5, 2026). A dedicated "friends going" filter isn't built; who's going is already visible on every card and the detail view, just not filterable down to "only where my friends are in" |
 | **Profile** | Activity interests, day-of-week availability, your upcoming "I'm in" list |
 | **Group** | Members of the pilot community, invite link |
 

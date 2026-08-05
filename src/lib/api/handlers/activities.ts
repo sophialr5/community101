@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireCommunityMembership, requireOrganizer } from "@/lib/authorization";
 import { getActivitiesForCommunity } from "@/lib/data/activities";
+import { resolveDateRangePreset } from "@/lib/data/activity-filters";
 import { deleteEvent } from "@/lib/google-calendar/events";
 import type { ActivitiesQueryInput, PatchActivityInput } from "@/lib/api/schemas";
 
@@ -8,16 +9,20 @@ import type { ActivitiesQueryInput, PatchActivityInput } from "@/lib/api/schemas
 export async function listActivities(userId: string, query: ActivitiesQueryInput) {
   await requireCommunityMembership(userId, query.communityId);
 
-  const from = query.from ? new Date(query.from) : new Date();
-  const to = query.to ? new Date(query.to) : defaultTwoWeeksOut();
+  // dateRange preset takes precedence when given (the filter UI's interface); explicit
+  // from/to stays supported for direct API callers; otherwise the existing default.
+  const defaultRange = resolveDateRangePreset(undefined);
+  const { from, to } = query.dateRange
+    ? resolveDateRangePreset(query.dateRange)
+    : {
+        from: query.from ? new Date(query.from) : defaultRange.from,
+        to: query.to ? new Date(query.to) : defaultRange.to,
+      };
 
-  return getActivitiesForCommunity(query.communityId, { from, to }, userId);
-}
-
-function defaultTwoWeeksOut(): Date {
-  const to = new Date();
-  to.setUTCDate(to.getUTCDate() + 14);
-  return to;
+  return getActivitiesForCommunity(query.communityId, { from, to }, userId, {
+    category: query.category,
+    timeOfDay: query.timeOfDay,
+  });
 }
 
 // PATCH /api/activities/:id — gated by requireOrganizer.

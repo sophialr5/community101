@@ -27,7 +27,7 @@ export async function upsertActivityFromMetadata(communityId: string, canonicalU
       communityId,
       externalId: canonicalUrl,
       title: metadata.title,
-      category: "imported",
+      category: "OTHER", // no way to detect the real category from a page's metadata
       location: metadata.location ?? "See link for details",
       recurrence: "ONE_OFF",
       source: "IMPORTED_LINK",

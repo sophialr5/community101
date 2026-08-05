@@ -119,6 +119,18 @@ enum ActivityRecurrence {
   ONE_OFF
 }
 
+// Fixed, small set on purpose — this is what makes the Activities tab's type filter a
+// handful of chips instead of a dropdown of dozens of near-duplicate freeform strings.
+// Was freeform text before this; converted so filtering is actually usable as the
+// community grows (mvp-spec.md §6, deferred from Phase 7, built now).
+enum ActivityCategory {
+  FITNESS
+  OUTDOORS
+  ARTS_CULTURE
+  SOCIAL
+  OTHER
+}
+
 enum ActivitySource {
   MANUAL
   COMMUNITY
@@ -134,7 +146,7 @@ model Activity {
   // already rejects everyone correctly when this is null, no special-casing needed.
   organizerId String? // only this user can edit/cancel — see architecture.md Authorization
   title       String
-  category    String
+  category    ActivityCategory
   location    String
   recurrence  ActivityRecurrence
   dayOfWeek   Int? // set when recurrence = WEEKLY

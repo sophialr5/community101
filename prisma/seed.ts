@@ -85,7 +85,7 @@ async function main() {
           communityId: community.id,
           organizerId: organizer.id,
           title: "Thursday Morning Run Club",
-          category: "running",
+          category: "FITNESS",
           location: "Central Park, Engineers' Gate",
           recurrence: "WEEKLY",
           dayOfWeek: 4, // Thursday

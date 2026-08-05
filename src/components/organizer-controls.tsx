@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { apiClient, ApiError } from "@/lib/api-client";
+import { ACTIVITY_CATEGORIES, ACTIVITY_CATEGORY_LABELS } from "@/lib/activity-categories";
+import type { ActivityCategory } from "@/generated/prisma/enums";
 
 // mvp-spec §4: "Only the Activity's organizer can edit weekly details or cancel a
 // specific Occurrence" — edit targets the Activity (title/category/location/day),
@@ -14,7 +16,7 @@ export function OrganizerControls({
   occurrence: {
     id: string;
     status: string;
-    activity: { id: string; title: string; category: string; location: string };
+    activity: { id: string; title: string; category: ActivityCategory; location: string };
   };
   onChange?: () => void;
 }) {
@@ -23,7 +25,7 @@ export function OrganizerControls({
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(occurrence.activity.title);
-  const [category, setCategory] = useState(occurrence.activity.category);
+  const [category, setCategory] = useState<ActivityCategory>(occurrence.activity.category);
   const [location, setLocation] = useState(occurrence.activity.location);
 
   function run(action: () => Promise<unknown>) {
@@ -102,12 +104,17 @@ export function OrganizerControls({
             placeholder="Title"
             className="rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
           />
-          <input
+          <select
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            placeholder="Category"
+            onChange={(e) => setCategory(e.target.value as ActivityCategory)}
             className="rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
-          />
+          >
+            {ACTIVITY_CATEGORIES.map((value) => (
+              <option key={value} value={value}>
+                {ACTIVITY_CATEGORY_LABELS[value]}
+              </option>
+            ))}
+          </select>
           <input
             value={location}
             onChange={(e) => setLocation(e.target.value)}

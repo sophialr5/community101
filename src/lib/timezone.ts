@@ -14,3 +14,9 @@ export function nyWallClockToUtc(date: Date, timeHHmm: string): Date {
     Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), hours + FIXED_NY_UTC_OFFSET_HOURS, minutes)
   );
 }
+
+// The reverse — given a UTC instant, what hour is it in NY (wall-clock)? Used for
+// time-of-day filtering (activity-filters.ts). Same fixed-offset limitation as above.
+export function utcToNyHour(utc: Date): number {
+  return (utc.getUTCHours() - FIXED_NY_UTC_OFFSET_HOURS + 24) % 24;
+}
