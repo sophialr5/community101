@@ -53,7 +53,7 @@ export function ActivitiesList({ communityId, initialData }: { communityId: stri
       <ImportLinkForm communityId={communityId} onImported={() => mutate()} />
       <FilterBar filters={filters} onChange={setFilters} />
       {activities.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-zinc-500">
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           {Object.keys(filters).length === 0 ? "No activities yet." : "Nothing matches these filters."}
         </p>
       ) : (
@@ -72,7 +72,7 @@ function FilterBar({ filters, onChange }: { filters: Filters; onChange: (filters
   }
 
   return (
-    <div className="flex flex-col gap-2 px-4 pb-2">
+    <div className="flex flex-col gap-2 px-4 pb-3">
       <div className="flex flex-wrap gap-2">
         {ACTIVITY_CATEGORIES.map((value) => (
           <FilterChip key={value} active={filters.category === value} onClick={() => toggle("category", value)}>
@@ -111,10 +111,8 @@ function FilterChip({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-full px-3 py-1 text-xs font-medium ${
-        active
-          ? "bg-foreground text-background"
-          : "border border-black/15 text-foreground dark:border-white/20"
+      className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+        active ? "bg-primary text-primary-foreground" : "border border-border text-foreground"
       }`}
     >
       {children}
@@ -132,9 +130,17 @@ function ActivitiesListItems({
   return (
     <ul className="flex flex-col gap-3 px-4 py-4">
       {activities.map((activity) => (
-        <li key={activity.id} className="rounded-2xl border border-black/10 p-4 dark:border-white/10">
+        <li
+          key={activity.id}
+          className={`rounded-3xl border border-border bg-card p-5 shadow-sm transition-opacity ${
+            activity.nextOccurrence?.viewerUnavailable ? "opacity-50" : ""
+          }`}
+        >
           <div className="flex items-start justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col gap-1">
+              {activity.matchesInterest && (
+                <span className="text-xs font-medium tracking-wide text-primary">★ Matches your interests</span>
+              )}
               {activity.nextOccurrence ? (
                 <Link href={`/occurrences/${activity.nextOccurrence.id}`} className="font-medium">
                   {activity.title}
@@ -142,9 +148,12 @@ function ActivitiesListItems({
               ) : (
                 <span className="font-medium">{activity.title}</span>
               )}
-              <p className="text-sm text-zinc-500">{activity.location}</p>
+              <p className="text-sm text-muted-foreground">{activity.location}</p>
               {activity.nextOccurrence && (
-                <p className="text-xs text-zinc-500">{formatOccurrenceTime(activity.nextOccurrence.startsAt)}</p>
+                <p className="text-xs text-muted-foreground">
+                  {formatOccurrenceTime(activity.nextOccurrence.startsAt)}
+                  {activity.nextOccurrence.viewerUnavailable && " · you're marked unavailable"}
+                </p>
               )}
             </div>
             {activity.nextOccurrence && (
@@ -157,7 +166,7 @@ function ActivitiesListItems({
             )}
           </div>
           {activity.nextOccurrence && activity.nextOccurrence.attendanceCount > 0 && (
-            <p className="mt-2 text-xs text-zinc-500">
+            <p className="mt-3 text-xs text-muted-foreground">
               {activity.nextOccurrence.attendanceCount} going
               {activity.nextOccurrence.attendeePreview.length > 0 &&
                 `: ${activity.nextOccurrence.attendeePreview.map((u) => u.name).join(", ")}`}
@@ -211,7 +220,11 @@ function ImportLinkForm({ communityId, onImported }: { communityId: string; onIm
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="mx-4 mt-3 self-start text-sm underline">
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="mx-4 mt-4 self-start text-sm text-primary underline decoration-border underline-offset-2"
+      >
         + Add event from a link
       </button>
     );
@@ -220,9 +233,9 @@ function ImportLinkForm({ communityId, onImported }: { communityId: string; onIm
   return (
     <form
       onSubmit={submit}
-      className="mx-4 mt-3 flex flex-col gap-2 rounded-xl border border-black/10 p-3 dark:border-white/10"
+      className="mx-4 mt-4 flex flex-col gap-2 rounded-2xl border border-border bg-card p-4"
     >
-      <label className="text-xs font-medium text-zinc-500">
+      <label className="text-xs font-medium text-muted-foreground">
         Paste a link to an event (Luma, Partiful, Eventbrite, anywhere)
       </label>
       <input
@@ -230,22 +243,22 @@ function ImportLinkForm({ communityId, onImported }: { communityId: string; onIm
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder="https://..."
-        className="rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
+        className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
       />
       <div className="flex gap-3">
         <button
           type="submit"
           disabled={pending || !url.trim()}
-          className="rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background disabled:opacity-50"
+          className="rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
         >
           {pending ? "Adding…" : "Add"}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="text-sm underline">
+        <button type="button" onClick={() => setOpen(false)} className="text-sm underline decoration-border underline-offset-2">
           Cancel
         </button>
       </div>
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
-      {success && <p className="text-xs text-green-600 dark:text-green-400">{success}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
+      {success && <p className="text-xs text-primary">{success}</p>}
     </form>
   );
 }

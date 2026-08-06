@@ -149,7 +149,55 @@ Also closed a real test gap while checking: `listActivities`' precedence logic (
 
 105 tests, all passing.
 
-**Next up:** Phase 9 — Error handling & observability. Same as above otherwise.
+**Aug 5, 2026 (later)** — Asked whether `mvp-spec.md`/`architecture.md` (the app's actual "outline," not just this tracker) were current with every decision made this session. Audited both against real code state rather than assuming, and found real gaps in each:
+- `architecture.md`: the Data layer paragraph was stale on every Phase 8 `Activity` field (`defaultStartTime`, nullable `organizerId`, `externalId`, the category enum); the Mutation layer section never mentioned `DELETE /api/activities/:id` at all; the env var list was missing `EVENTBRITE_ORGANIZATION_ID`; and "Open technical decisions" still framed NY timezone handling as an unresolved question, when it had actually been resolved in Phase 8 (`src/lib/timezone.ts`, fixed EDT offset) with a real DST limitation that was documented in code but never closed out in the doc.
+- `mvp-spec.md`: the bigger one. §4, §6, and §9 all documented Profile's "activity interests + day-of-week availability" as shipped — it wasn't. Only the `Interest`/`Availability` schema tables existed; no UI, no data entry, nothing wired to them. Corrected across §4, §5 (verdict table), §6, §7 (data model), §9 (success metrics), and §11 (the now-moot day-of-week-strictness open decision).
+
+Fixed all of the above directly in both docs.
+
+**Aug 5, 2026 (later still)** — A direction check ("coordinate with friends on a time to meet, see cool activities based on their profile, pulled from Eventbrite/Luma/Partiful, gcal for calendar") surfaced the gap between that vision and what's actually built/planned: Luma/Partiful have no public API to pull from (already known — paste-link import is the real mechanism), mutual-availability time-finding is Phase 2 (confirmed staying there, not pulled forward), and profile-based interest matching was the thing the audit above had just found wasn't built. Walking through a concrete paste-link scenario (pasting your own birthday's Partiful link) also surfaced a real gap in the importer itself: no `IMPORTED_LINK` activity had an organizer, so not even the person who pasted their own event could fix a typo or cancel it afterward.
+
+Three decisions confirmed before building (asked directly, all took the recommended option): the importer becomes the organizer of what they paste; interests actively sort/highlight matching Activities rather than sitting inert on the profile; availability is a soft dim signal, never a hard filter (a friend's plan shouldn't disappear over a stale or careless availability toggle).
+
+Built:
+- Schema: dropped the unused `Interest` model (never had a UI or seed data); added `User.interestedCategories ActivityCategory[]` — reuses the category enum directly instead of a second, unmapped tag taxonomy, so "does this Activity match my interests" is a direct set check. Migration `20260805180000_interest_categories_on_user`.
+- `src/lib/timezone.ts`: added `utcToNyDayOfWeek`, same fixed-offset approach and DST caveat as the existing `utcToNyHour`.
+- `src/lib/api/handlers/import-link.ts`: `upsertActivityFromMetadata` now takes the importing user's id and sets `organizerId` on create only — re-pasting the same link (an upsert) doesn't reassign ownership to whoever re-pasted it.
+- New `GET`/`PATCH /api/profile` (`src/lib/data/profile.ts`, `src/lib/api/handlers/profile.ts`) — no authorization check beyond "signed in" (a user only ever touches their own profile); `interestedCategories` and `availability` patch independently, and `availability` upserts only the days included in a given request.
+- `getActivitiesForCommunity`: two new passive signals when `viewerUserId` is given, both batched into the existing `Promise.all` (still O(1) queries) and both purely additive — never excluding an Activity the way the `category`/`timeOfDay` filters can. `matchesInterest` sorts matches first and drives a highlight badge; `nextOccurrence.viewerUnavailable` dims a card, never hides it.
+- New Profile UI (`src/components/profile-editor.tsx`): multi-select category chips for interests, 7 day-of-week toggle chips for availability, each chip saves immediately on click (same "no separate save button" pattern as the attend button).
+- Activities list UI: the interest-match badge and unavailable-day dimming.
+
+Sanity-checked every new piece of test coverage the usual way — deliberately broke the logic, confirmed a real failure, reverted: the import-link organizer assignment, both new `getActivitiesForCommunity` signals, and the profile handler's independent-patch semantics. Verified live in the browser on the real signed-in profile: toggled "Fitness" as an interest and marked Thursday unavailable, confirmed the Activities tab showed the "★ Matches your interests" badge, the dimmed card, and "you're marked unavailable" text — then toggled both back off to leave the profile untouched afterward.
+
+112 tests, all passing.
+
+**Next up:** Phase 9 — Error handling & observability, still on deck. Mutual-availability (reading friends' calendars to suggest a time, roadmap Phase 2) stays explicitly deferred, confirmed not pulled forward.
+
+**Aug 6, 2026** — Phase 9 done. Most of the checklist turned out to already be built and tested in earlier phases without being formally checked off here: the Google Calendar error table (`classifyCalendarError`, exponential backoff, token-refresh-then-retry) has been unit-tested against realistic gaxios-shaped errors for every status in the table (401/403/404/410/429/5xx) since Phase 5, and 404/410 was confirmed live back then too; Eventbrite's severity-differentiated failure logging was built alongside the module itself in Phase 8; `apiClient` already distinguished network failures from server-rejected ones, and every `AppError` already carries a human-friendly message rather than a raw code. The one real gap: the "reconnect Google Calendar" banner, referenced in code comments as "Phase 9" everywhere but never actually built. Added:
+- `hasFailedCalendarSync(userId)` — a lean existence check, not the cron sweep's full row fetch — in `src/lib/data/attendance.ts`.
+- Wired into the shared `(app)` layout so it shows on every tab, not just one.
+- The banner itself just re-triggers Google sign-in — no new "reconnect" auth path needed, since the provider already forces `prompt: "consent"` on every sign-in and the existing `events.signIn` hook (built back in Phase 2) already persists a refreshed token onto the same `Account` row.
+
+Sanity-checked the new data-layer test the usual way (broke the query, confirmed a real failure, reverted). Verified live: flipped a real Attendance to `FAILED` directly in the DB, confirmed the banner appeared with a working "Reconnect" link, then reverted it back to `SYNCED` and confirmed the banner disappeared. Didn't click through the actual Google consent screen for this check — the banner's *visibility* logic was what needed verifying, and that doesn't touch the OAuth flow itself (already covered by Phase 2's real sign-in tests).
+
+Also found and fixed something unrelated that surfaced only because real time passed: two tests (`occurrences.test.ts`, `users.test.ts`) started failing the moment the seeded Thursday occurrence's actual start time rolled into the past — `seed.ts`'s "next Thursday" is computed relative to wall-clock time at seed-run time, and nobody had re-run it since Phase 8's cron-generation tests added their own real future Occurrence rows (with no attendees) onto the same seeded Activity. Re-ran `prisma db seed` to refresh the attendance onto a genuinely future date, and fixed a real latent flakiness bug this exposed: `occurrences.test.ts` picked "any" Occurrence for the activity with no ordering, which could silently grab one of the empty cron-generated ones instead of the attended one — now scoped to `attendances: { some: {} }` so it's deterministic regardless of how many other Occurrences pile up over time.
+
+113 tests, all passing.
+
+**Next up:** Phase 10 — Images (already effectively done: the profile-picture piece was built back in Phase 2 via Google's OAuth `picture` claim; Phase 10 is really just the guardrail confirming actual photo uploads on Activities/Posts stay deferred). Then Phase 11 (scope-creep guardrail) and Phase 12 (pilot readiness).
+
+**Aug 6, 2026 (visual redesign)** — Asked for an overall visual pass: "really clean, Northern European, simple, natural colors." Wasn't in the phased plan (build-tracker.md's phases are functional, not visual), so no checklist item to close — a straight design pass across the whole app instead of a build phase. Replaced the scaffold's bare black/white default with a proper design system in `globals.css`: warm cream background, soft charcoal text (not pure black), muted sage green as the primary accent, warm terracotta/clay as the secondary and destructive accent, warm greige borders — all defined as semantic Tailwind v4 `@theme` tokens (`bg-primary`, `text-muted-foreground`, `border-border`, `bg-card`, `text-destructive`, etc.) rather than the paired `zinc-500 dark:zinc-400`-style hardcoded utilities scattered everywhere before. One real bug caught in the process: `globals.css`'s `body` rule hardcoded `font-family: Arial, Helvetica, sans-serif`, silently overriding the Geist font that was already being loaded via `--font-geist-sans` — the app had never actually been rendering in Geist despite the font being wired in since the very first scaffold. Fixed to reference the CSS variable instead.
+
+Applied the new tokens across every component and page — nav bar, attend button, organizer controls, feed composer/list, occurrence detail, activities list (cards, filter chips, interest-match badge, import-link form), invite link card, profile editor, the reconnect banner, and all the page-level headers/layouts (sign-in landing, invite flow, group, activities, feed, profile). Grepped afterward for any leftover `zinc-500`/`black/10`/`bg-foreground`/`red-600`-style hardcoded classes across `src/app` and `src/components` — none left. Verified live in the browser across Activities (default + active filter chip state), Profile (interest/availability chips), Feed, Group, and an occurrence detail page — cohesive, no regressions, `npm run typecheck` and all 113 tests still clean (this was a pure styling pass, no logic touched).
+
+**Aug 6, 2026 (later)** — Phase 10 confirmed done (both items were already true, just never checked off: `User.image` from Google's OAuth `picture` claim, no upload infrastructure anywhere). Phase 11 done — audited the codebase against all eight guardrails by grepping for each deferred feature; all eight are genuinely still out of scope, nothing crept back in. (The one `websocket` hit found was Neon's serverless Postgres driver's required connection constructor, not an app-level real-time feature — every live-updating view is still SWR polling.)
+
+Phase 12 (pilot readiness) is where this stops being something I can finish alone — most of its items are real-world pilot-group actions (the organizer entering the activity themselves, members completing profiles, testing the invite link on someone actually outside the group), not code. Did complete the one item that was purely technical and safely reversible: verified live that an organizer canceling a week actually reflects correctly in the UI, end-to-end through the real "Cancel this week" button (not a script) — temporarily elevated the real signed-in account to organizer for the test, then reverted both that and the occurrence status afterward. Left two items explicitly open rather than marking them done on a technicality: the real Google Calendar mark/un-mark walkthrough was already verified in Phase 5, but at the service-function level, not by actually clicking "I'm in" — doing that full click-through would create a real event on a real calendar and needs to be asked for first, same as every other live external check this session. Production deploy on Vercel is untouched — asking before doing anything there, since it's external, hard to reverse, and likely needs your direct involvement anyway (login, real secrets).
+
+113 tests, all passing, unchanged by this pass (nothing here was new code, just verification + docs).
+
+**Aug 6, 2026 (later still)** — Asked to do the full Google Calendar click-through, with permission. Marked "I'm in" for real through the actual button (not a script) on a real future Occurrence: `POST /api/attendance` returned 201 and the resulting `Attendance` row had `calendarSyncStatus = SYNCED` with a real `gcalEventId` — confirmed against the DB, not assumed from the button's optimistic UI state. Then un-marked through the real button: `DELETE /api/attendance/:id` returned 200, and the `Attendance` row is confirmed gone. This is a meaningfully different check than Phase 5's — that one called `insertEvent`/`deleteEvent` directly; this one went through the real click → Route Handler → business logic → calendar service path end to end, the same path an actual pilot user hits. Only two Phase 12 items remain, and both need the real pilot group, not more building: the organizer entering the run themselves unaided, and testing the invite link on someone actually outside the pilot. Production Vercel deploy is still untouched, still waiting on you.
 
 ## Phase 0 — Project setup
 
@@ -270,43 +318,43 @@ Build before anything that calls them — nothing in Phase 6 onward should be wr
 
 → *architecture.md* Error handling
 
-- [ ] Google Calendar error table implemented — manually simulate 401/403/404/429/5xx and confirm each behaves per the table, don't just trust the code
-- [ ] Eventbrite failures logged, with 401/403 (config problem) at higher severity than 429/5xx (transient)
-- [ ] `apiClient` generic error message, distinct from the "offline/network" case
-- [ ] "Reconnect Google Calendar" banner — appears after a persistent `calendar_sync_status = failed`
-- [ ] Confirm Vercel's function logs are sufficient for now — no Sentry/error tracker for MVP
+- [x] Google Calendar error table implemented — manually simulate 401/403/404/429/5xx and confirm each behaves per the table, don't just trust the code
+- [x] Eventbrite failures logged, with 401/403 (config problem) at higher severity than 429/5xx (transient)
+- [x] `apiClient` generic error message, distinct from the "offline/network" case
+- [x] "Reconnect Google Calendar" banner — appears after a persistent `calendar_sync_status = failed`
+- [x] Confirm Vercel's function logs are sufficient for now — no Sentry/error tracker for MVP
 
 ## Phase 10 — Images (minimal, per the deferred decision)
 
 → *architecture.md* Deferred: uploaded photos
 
-- [ ] Profile picture: store Google's `picture` claim as `User.image_url` — no upload infrastructure
-- [ ] Confirm actual photo uploads (on Activities/Posts) are **not** built — this is a guardrail, not a task
+- [x] Profile picture: store Google's `picture` claim as `User.image_url` — no upload infrastructure (built Phase 2, as part of the base Auth.js/Google OAuth setup; field is actually named `User.image` in `schema.prisma`, not `image_url` as architecture.md's shorthand calls it — noted in `public-user-select.ts`)
+- [x] Confirm actual photo uploads (on Activities/Posts) are **not** built — this is a guardrail, not a task (confirmed: no `/api/uploads` route or any upload infrastructure exists anywhere in the codebase)
 
 ## Phase 11 — Guardrail: confirm these stay out of the MVP
 
 Not tasks to build — a checklist to run *against scope creep* before calling the MVP done. If any of these got built along the way without a conscious decision to un-defer them, that's worth catching here.
 
-- [ ] No Instagram integration
-- [ ] No Contact Picker / contacts import
-- [ ] No Sign in with Apple
-- [ ] No co-organizer support (single organizer only)
-- [ ] No reading friends' calendars (mutual availability)
-- [ ] No uploaded photos on Activities/Posts
-- [ ] No subscription/sponsorship billing code
-- [ ] No websockets/SSE (polling only)
+- [x] No Instagram integration
+- [x] No Contact Picker / contacts import
+- [x] No Sign in with Apple
+- [x] No co-organizer support (single organizer only)
+- [x] No reading friends' calendars (mutual availability)
+- [x] No uploaded photos on Activities/Posts
+- [x] No subscription/sponsorship billing code
+- [x] No websockets/SSE (polling only) — the one `ws` reference in the codebase is Neon's serverless Postgres driver's required websocket constructor (`src/lib/prisma.ts`), not an app-level real-time feature; every live-updating view still uses SWR polling
 
 ## Phase 12 — Pilot readiness
 
 → *mvp-spec.md* §9
 
-- [ ] The organizer can enter the Thursday run as an `Activity` themselves, unaided — the clearest real signal the tool beats texting the group
-- [ ] Every pilot member completes their profile (interests + availability)
-- [ ] Invite link tested with at least one person outside the original pilot subset
-- [ ] End-to-end walkthrough: mark "I'm in" → confirm the event actually appears on a real Google Calendar
-- [ ] End-to-end walkthrough: un-mark → confirm the calendar event is actually removed
-- [ ] End-to-end walkthrough: organizer cancels a week (rain) → `Occurrence.status = cancelled` reflected correctly in the UI
-- [ ] Production deploy on Vercel: env vars set, Cron running, preview deployment tested first
+- [ ] The organizer can enter the Thursday run as an `Activity` themselves, unaided — the clearest real signal the tool beats texting the group — **needs the real pilot organizer, not something buildable/testable by me**
+- [ ] Every pilot member completes their profile (interests + availability) — **needs the real pilot group**
+- [ ] Invite link tested with at least one person outside the original pilot subset — **needs a real outside person**
+- [x] End-to-end walkthrough: mark "I'm in" → confirm the event actually appears on a real Google Calendar — verified live (Aug 6, 2026, with permission): clicked the real "I'm in" button on the real signed-in account for a real Occurrence, `POST /api/attendance` returned 201, and the `Attendance` row landed with `calendarSyncStatus = SYNCED` and a real `gcalEventId` — a genuine Google Calendar insert, not the Phase 5 service-function-level check
+- [x] End-to-end walkthrough: un-mark → confirm the calendar event is actually removed — same live pass: clicked to un-mark, `DELETE /api/attendance/:id` returned 200, and the `Attendance` row is confirmed gone from the DB (the delete-calendar-event-then-delete-row flow already leaves nothing to clean up manually)
+- [x] End-to-end walkthrough: organizer cancels a week (rain) → `Occurrence.status = cancelled` reflected correctly in the UI — verified live (Aug 6, 2026): temporarily made the real signed-in account the organizer of the seeded Activity, clicked "Cancel this week" through the actual UI, confirmed the "Cancelled" badge and the control toggling to "Un-cancel this week," then reverted both the occurrence status and the organizer assignment back to their original values
+- [ ] Production deploy on Vercel: env vars set, Cron running, preview deployment tested first — **a real, external, hard-to-reverse action; needs your go-ahead and likely your direct involvement (Vercel login, real secrets) before I touch it**
 
 ## Open decisions to resolve before they're needed
 

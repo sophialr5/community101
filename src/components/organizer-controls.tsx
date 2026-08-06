@@ -54,16 +54,16 @@ export function OrganizerControls({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-black/10 p-3 dark:border-white/10">
-      <p className="text-xs font-medium text-zinc-500">Organizer controls</p>
+    <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4">
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Organizer controls</p>
 
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-4">
         {occurrence.status === "CANCELLED" ? (
           <button
             type="button"
             disabled={pending}
             onClick={() => run(() => apiClient.patchOccurrence(occurrence.id, { status: "SCHEDULED" }))}
-            className="text-sm underline disabled:opacity-50"
+            className="text-sm text-primary underline decoration-border underline-offset-2 disabled:opacity-50"
           >
             Un-cancel this week
           </button>
@@ -72,19 +72,23 @@ export function OrganizerControls({
             type="button"
             disabled={pending}
             onClick={() => run(() => apiClient.patchOccurrence(occurrence.id, { status: "CANCELLED" }))}
-            className="text-sm text-red-600 underline disabled:opacity-50 dark:text-red-400"
+            className="text-sm text-destructive underline decoration-border underline-offset-2 disabled:opacity-50"
           >
             Cancel this week (rain, etc.)
           </button>
         )}
-        <button type="button" onClick={() => setEditing((v) => !v)} className="text-sm underline">
+        <button
+          type="button"
+          onClick={() => setEditing((v) => !v)}
+          className="text-sm text-foreground underline decoration-border underline-offset-2"
+        >
           {editing ? "Close edit" : "Edit activity"}
         </button>
         <button
           type="button"
           disabled={pending}
           onClick={deleteActivity}
-          className="text-sm text-red-600 underline disabled:opacity-50 dark:text-red-400"
+          className="text-sm text-destructive underline decoration-border underline-offset-2 disabled:opacity-50"
         >
           Delete activity
         </button>
@@ -102,12 +106,12 @@ export function OrganizerControls({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Title"
-            className="rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value as ActivityCategory)}
-            className="rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
           >
             {ACTIVITY_CATEGORIES.map((value) => (
               <option key={value} value={value}>
@@ -119,19 +123,19 @@ export function OrganizerControls({
             value={location}
             onChange={(e) => setLocation(e.target.value)}
             placeholder="Location"
-            className="rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
+            className="rounded-lg border border-border bg-background px-3 py-2 text-sm"
           />
           <button
             type="submit"
             disabled={pending}
-            className="self-start rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background disabled:opacity-50"
+            className="self-start rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
           >
             Save
           </button>
         </form>
       )}
 
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }

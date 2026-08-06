@@ -21,13 +21,13 @@ export function InviteLinkCard({ url }: { url: string }) {
   }
 
   return (
-    <div className="rounded-2xl border border-black/10 p-4 dark:border-white/10">
-      <p className="text-xs font-medium text-zinc-500">Invite link</p>
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Invite link</p>
       <p className="mt-1 break-all text-sm">{url}</p>
       <button
         type="button"
         onClick={copy}
-        className="mt-2 rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background"
+        className="mt-3 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground"
       >
         {copied ? "Copied!" : "Copy link"}
       </button>

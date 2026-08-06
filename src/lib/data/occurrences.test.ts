@@ -4,8 +4,13 @@ import { getOccurrenceWithAttendance } from "@/lib/data/occurrences";
 
 describe("getOccurrenceWithAttendance", () => {
   it("returns the occurrence with its activity and full attendee list", async () => {
+    // Deterministic, not just "first found" — the cron-generation tests (Phase 8)
+    // create real future Occurrence rows for this same seeded Activity with no
+    // attendees, so an unordered findFirst can non-deterministically grab one of
+    // those instead of the seeded, attended one. Caught when the seeded Occurrence's
+    // date rolled into the past and a bare findFirst started picking an empty one.
     const occurrence = await prisma.occurrence.findFirstOrThrow({
-      where: { activity: { title: "Thursday Morning Run Club" } },
+      where: { activity: { title: "Thursday Morning Run Club" }, attendances: { some: {} } },
     });
 
     const result = await getOccurrenceWithAttendance(occurrence.id);

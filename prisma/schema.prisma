@@ -61,9 +61,13 @@ model User {
   image         String? // Google's OAuth `picture` claim — no upload storage needed
   createdAt     DateTime  @default(now())
 
+  // Reuses ActivityCategory rather than a separate freeform Interest taxonomy — see
+  // architecture.md Decision log. Empty by default; drives the Activities tab's
+  // interest-match highlight/sort, not a hard filter.
+  interestedCategories ActivityCategory[] @default([])
+
   accounts     Account[]
   sessions     Session[]
-  interests    Interest[]
   availability Availability[]
   memberships  Membership[]
   organizes    Activity[]     @relation("ActivityOrganizer")
@@ -71,13 +75,6 @@ model User {
   posts        Post[]
   replies      Reply[]
   likes        Like[]
-}
-
-model Interest {
-  id    String @id @default(cuid())
-  label String @unique // starter set: running, cycling, climbing, pickup sports, hiking, yoga
-
-  users User[]
 }
 
 model Availability {

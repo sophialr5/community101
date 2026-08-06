@@ -26,20 +26,20 @@ export function OccurrenceDetail({
 
   const occurrence = data ?? initialData;
   if (!occurrence) {
-    return <p className="px-4 py-8 text-center text-sm text-zinc-500">Not found.</p>;
+    return <p className="px-4 py-8 text-center text-sm text-muted-foreground">Not found.</p>;
   }
 
   const viewerAttendance = occurrence.attendances.find((a) => a.userId === viewerUserId);
   const isOrganizer = occurrence.activity.organizerId === viewerUserId;
 
   return (
-    <div className="flex flex-col gap-4 px-4 py-4">
-      <div>
-        <h1 className="text-lg font-semibold">{occurrence.activity.title}</h1>
-        <p className="text-sm text-zinc-500">{occurrence.locationOverride ?? occurrence.activity.location}</p>
-        <p className="text-sm text-zinc-500">{formatOccurrenceTime(occurrence.startsAt)}</p>
+    <div className="flex flex-col gap-5 px-4 py-5">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-medium tracking-tight">{occurrence.activity.title}</h1>
+        <p className="text-sm text-muted-foreground">{occurrence.locationOverride ?? occurrence.activity.location}</p>
+        <p className="text-sm text-muted-foreground">{formatOccurrenceTime(occurrence.startsAt)}</p>
         {occurrence.status === "CANCELLED" && (
-          <p className="mt-1 text-sm font-medium text-red-600 dark:text-red-400">Cancelled</p>
+          <p className="mt-1 text-sm font-medium text-destructive">Cancelled</p>
         )}
       </div>
 
@@ -53,8 +53,10 @@ export function OccurrenceDetail({
       {isOrganizer && <OrganizerControls occurrence={occurrence} onChange={() => mutate()} />}
 
       <div>
-        <h2 className="text-sm font-medium text-zinc-500">Who&apos;s in ({occurrence.attendances.length})</h2>
-        <ul className="mt-2 flex flex-col gap-1">
+        <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Who&apos;s in ({occurrence.attendances.length})
+        </h2>
+        <ul className="mt-2 flex flex-col gap-1.5">
           {occurrence.attendances.map((a) => (
             <li key={a.id} className="text-sm">
               {a.user.name}

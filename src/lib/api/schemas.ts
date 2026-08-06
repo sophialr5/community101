@@ -59,3 +59,19 @@ export const importLinkSchema = z.object({
   url: z.string().url(),
 });
 export type ImportLinkInput = z.infer<typeof importLinkSchema>;
+
+// Both fields optional and independently patchable — saving interests doesn't require
+// resending availability and vice versa. `availability` is a partial set of days: only
+// the days included get written, per profile.ts's upsert-by-dayOfWeek semantics.
+export const patchProfileSchema = z.object({
+  interestedCategories: z.array(activityCategorySchema).optional(),
+  availability: z
+    .array(
+      z.object({
+        dayOfWeek: z.number().int().min(0).max(6),
+        isOpen: z.boolean(),
+      })
+    )
+    .optional(),
+});
+export type PatchProfileInput = z.infer<typeof patchProfileSchema>;

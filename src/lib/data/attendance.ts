@@ -33,6 +33,18 @@ export function deleteAttendance(attendanceId: string) {
   return prisma.attendance.delete({ where: { id: attendanceId } });
 }
 
+// Reconnect banner (Phase 9, architecture.md Retry & reconnect): a lean existence
+// check, not the full failed rows the cron sweep needs — the shared (app) layout calls
+// this on every page load, so it stays a single indexed lookup rather than fetching
+// rows nothing here uses.
+export async function hasFailedCalendarSync(userId: string): Promise<boolean> {
+  const failed = await prisma.attendance.findFirst({
+    where: { userId, calendarSyncStatus: "FAILED" },
+    select: { id: true },
+  });
+  return failed !== null;
+}
+
 // Cron retry sweep target: failed rows, plus enough to actually retry the calendar
 // insert (the user's Google account tokens, the occurrence/activity details).
 export function getFailedAttendances() {

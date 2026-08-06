@@ -96,4 +96,82 @@ describe("getActivitiesForCommunity", () => {
       expect(evening.some((a) => a.title === "Thursday Morning Run Club")).toBe(false);
     });
   });
+
+  // The seeded "Thursday Morning Run Club" is category FITNESS, dayOfWeek 4 (Thursday),
+  // 7am ET — reused here for the same reason as the filters block above. These signals
+  // are passive (sort + a flag for the UI to dim), never a hard exclusion — unlike the
+  // filters above, an activity never disappears from the array because of them.
+  describe("interest and availability signals", () => {
+    it("flags matchesInterest when the viewer's interests include the activity's category", async () => {
+      const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+      const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+      const from = new Date();
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 14);
+
+      try {
+        await prisma.user.update({ where: { id: member.id }, data: { interestedCategories: ["FITNESS"] } });
+        const interested = await getActivitiesForCommunity(community.id, { from, to }, member.id);
+        expect(interested.find((a) => a.title === "Thursday Morning Run Club")?.matchesInterest).toBe(true);
+
+        await prisma.user.update({ where: { id: member.id }, data: { interestedCategories: ["SOCIAL"] } });
+        const notInterested = await getActivitiesForCommunity(community.id, { from, to }, member.id);
+        expect(notInterested.find((a) => a.title === "Thursday Morning Run Club")?.matchesInterest).toBe(false);
+      } finally {
+        await prisma.user.update({ where: { id: member.id }, data: { interestedCategories: [] } });
+      }
+    });
+
+    it("sorts matchesInterest activities first without dropping non-matches", async () => {
+      const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+      const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+      const from = new Date();
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 14);
+
+      try {
+        await prisma.user.update({ where: { id: member.id }, data: { interestedCategories: ["FITNESS"] } });
+        const results = await getActivitiesForCommunity(community.id, { from, to }, member.id);
+        const runClubIndex = results.findIndex((a) => a.title === "Thursday Morning Run Club");
+        const firstNonMatchIndex = results.findIndex((a) => !a.matchesInterest);
+
+        expect(runClubIndex).toBeGreaterThanOrEqual(0);
+        // Every non-matching activity present should come after the matching one —
+        // not that matches are the only thing in the array.
+        if (firstNonMatchIndex !== -1) expect(runClubIndex).toBeLessThan(firstNonMatchIndex);
+      } finally {
+        await prisma.user.update({ where: { id: member.id }, data: { interestedCategories: [] } });
+      }
+    });
+
+    it("flags viewerUnavailable only when the viewer explicitly marked that NY day-of-week unavailable", async () => {
+      const community = await prisma.community.findUniqueOrThrow({ where: { inviteCode: "pilot-community" } });
+      const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+      const from = new Date();
+      const to = new Date();
+      to.setUTCDate(to.getUTCDate() + 14);
+
+      try {
+        // No Availability row at all — default is available, nothing dimmed.
+        const before = await getActivitiesForCommunity(community.id, { from, to }, member.id);
+        expect(before.find((a) => a.title === "Thursday Morning Run Club")?.nextOccurrence?.viewerUnavailable).toBe(
+          false
+        );
+
+        // Thursday = dayOfWeek 4, explicitly marked unavailable.
+        await prisma.availability.upsert({
+          where: { userId_dayOfWeek: { userId: member.id, dayOfWeek: 4 } },
+          update: { isOpen: false },
+          create: { userId: member.id, dayOfWeek: 4, isOpen: false },
+        });
+        const after = await getActivitiesForCommunity(community.id, { from, to }, member.id);
+        const runClub = after.find((a) => a.title === "Thursday Morning Run Club");
+        expect(runClub?.nextOccurrence?.viewerUnavailable).toBe(true);
+        // Dimmed, not dropped — still present in the results.
+        expect(runClub).toBeDefined();
+      } finally {
+        await prisma.availability.deleteMany({ where: { userId: member.id } });
+      }
+    });
+  });
 });

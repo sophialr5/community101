@@ -5,6 +5,7 @@ import {
   deleteAttendance,
   getAttendanceById,
   getFailedAttendances,
+  hasFailedCalendarSync,
   markAttendanceFailed,
   markAttendanceSynced,
 } from "@/lib/data/attendance";
@@ -58,5 +59,47 @@ describe("attendance write helpers", () => {
     await deleteAttendance(created.id);
     const afterDelete = await getAttendanceById(created.id);
     expect(afterDelete).toBeNull();
+  });
+});
+
+// Reconnect banner (Phase 9) — own dedicated Occurrence, same reasoning as above.
+describe("hasFailedCalendarSync", () => {
+  let occurrenceId: string;
+  let memberId: string;
+
+  beforeAll(async () => {
+    const activity = await prisma.activity.findFirstOrThrow({
+      where: { title: "Thursday Morning Run Club" },
+    });
+    const member = await prisma.user.findUniqueOrThrow({ where: { email: "member@example.com" } });
+    memberId = member.id;
+
+    const date = new Date();
+    date.setUTCDate(date.getUTCDate() + 501); // distinct from the 500-offset fixture above
+    date.setUTCHours(0, 0, 0, 0);
+
+    const occurrence = await prisma.occurrence.create({
+      data: { activityId: activity.id, date, startsAt: date },
+    });
+    occurrenceId = occurrence.id;
+  });
+
+  afterAll(async () => {
+    await prisma.occurrence.delete({ where: { id: occurrenceId } });
+  });
+
+  it("is false with no attendances at all, then false while pending, then true once failed", async () => {
+    expect(await hasFailedCalendarSync(memberId)).toBe(false);
+
+    const attendance = await createPendingAttendance(memberId, occurrenceId);
+    expect(await hasFailedCalendarSync(memberId)).toBe(false);
+
+    await markAttendanceFailed(attendance.id);
+    expect(await hasFailedCalendarSync(memberId)).toBe(true);
+
+    await markAttendanceSynced(attendance.id, "fake-gcal-event-id");
+    expect(await hasFailedCalendarSync(memberId)).toBe(false);
+
+    await deleteAttendance(attendance.id);
   });
 });

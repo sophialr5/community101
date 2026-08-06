@@ -50,13 +50,13 @@ export function AttendButton({
         disabled={pending}
         className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 ${
           isAttending
-            ? "border border-black/15 text-foreground dark:border-white/20"
-            : "bg-foreground text-background"
+            ? "border border-border text-foreground"
+            : "bg-primary text-primary-foreground"
         }`}
       >
         {isAttending ? "I'm in ✓" : "I'm in"}
       </button>
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </div>
   );
 }

@@ -26,27 +26,27 @@ export function FeedSection({ communityId, initialData }: { communityId: string;
     <div className="flex flex-col">
       <PostComposer communityId={communityId} onPosted={() => mutate()} />
       {feed.items.length === 0 ? (
-        <p className="px-4 py-8 text-center text-sm text-zinc-500">
+        <p className="px-4 py-8 text-center text-sm text-muted-foreground">
           Nothing yet — be the first to post or mark yourself in.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-black/10 dark:divide-white/10">
+        <ul className="flex flex-col divide-y divide-border">
           {feed.items.map((item) => (
-            <li key={`${item.type}-${item.id}`} className="px-4 py-3">
+            <li key={`${item.type}-${item.id}`} className="px-4 py-4">
               {item.type === "post" ? (
                 <div>
-                  <p className="text-sm">
+                  <p className="text-sm leading-relaxed">
                     <span className="font-medium">{item.post.user.name}</span> {item.post.body}
                   </p>
-                  <p className="text-xs text-zinc-500">{formatTimestamp(item.createdAt)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{formatTimestamp(item.createdAt)}</p>
                 </div>
               ) : (
                 <div>
-                  <p className="text-sm">
+                  <p className="text-sm leading-relaxed">
                     <span className="font-medium">{item.attendance.user.name}</span> is in for{" "}
-                    <span className="font-medium">{item.attendance.occurrence.activity.title}</span>
+                    <span className="font-medium text-primary">{item.attendance.occurrence.activity.title}</span>
                   </p>
-                  <p className="text-xs text-zinc-500">{formatTimestamp(item.createdAt)}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{formatTimestamp(item.createdAt)}</p>
                 </div>
               )}
             </li>
@@ -78,22 +78,22 @@ function PostComposer({ communityId, onPosted }: { communityId: string; onPosted
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-2 border-b border-black/10 px-4 py-3 dark:border-white/10">
+    <form onSubmit={submit} className="flex flex-col gap-2 border-b border-border px-4 py-4">
       <textarea
         value={body}
         onChange={(e) => setBody(e.target.value)}
         placeholder="Anyone want to..."
         rows={2}
-        className="resize-none rounded-lg border border-black/15 px-3 py-2 text-sm dark:border-white/20 dark:bg-transparent"
+        className="resize-none rounded-xl border border-border bg-card px-3 py-2 text-sm"
       />
       <button
         type="submit"
         disabled={pending || !body.trim()}
-        className="self-end rounded-full bg-foreground px-4 py-1.5 text-sm font-medium text-background disabled:opacity-50"
+        className="self-end rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
       >
         Post
       </button>
-      {error && <p className="text-xs text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
     </form>
   );
 }

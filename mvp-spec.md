@@ -38,7 +38,7 @@ Split by what earns its place in the pilot versus what's true to the vision but 
 
 ### Ship in MVP
 - Google OAuth login (doubles as calendar consent)
-- Profile: name, activity interests (running, cycling, climbing, pickup sports, hiking, yoga), day-of-week availability
+- Profile: name, upcoming "I'm in" list, activity interests, day-of-week availability. Built simpler than the original sketch: interests are the same fixed category set the Activities tab already filters by (fitness/outdoors/arts & culture/social/other), not a separate freeform tag taxonomy — matching is then trivial (an Activity's category is or isn't one you're interested in) instead of needing an unbuilt mapping between two different vocabularies. Both are passive signals on the Activities tab, not hard filters: interests highlight and sort matching Activities to the top, availability dims (not hides) Activities on days you've marked unavailable — see §6.
 - Single community = the pilot friend group, joined by invite link
 - Activities (recurring): manually/community-entered clubs & meetups — title, category, location, day of week + time
 - Each recurring Activity generates a dated Occurrence every week that people actually mark "I'm in" against
@@ -71,7 +71,7 @@ Nothing in the "cut" list is wrong — it's mostly right, for a later version wi
 | Original item | Verdict | Notes |
 |---|---|---|
 | "Querying all the events — maybe don't start with SoulCycle/class-type stuff, just Eventbrite." | **Superseded (see §13)** | The niche pivot flips this: recurring, class-style activities (run clubs, pickup games) turned out to be exactly the right primary content, not something to avoid. Eventbrite now fills a secondary role — real one-off races and festivals — instead of being the backbone. |
-| "Profile pref." | **Keep** | Interest tags + day-of-week availability. Both are cheap to build and directly address the "everyone's busy" problem. |
+| "Profile pref." | **Keep** | Interests + day-of-week availability, built as passive signals on the Activities tab (highlight/sort, dim) rather than a separate preference screen nobody revisits — see §4. Interests reuse the Activity category enum instead of a separate tag taxonomy, so matching an Activity to a preference is direct instead of needing an unbuilt mapping. |
 | "Calling gcal API." | **Keep, narrowed** | Write-only in v1: pushing events you've marked "I'm in" onto your own calendar. Reading friends' calendars to auto-suggest open times is a real feature but a separate, harder one — needs its own consent flow. |
 | "Mutations for scheduling event and adding to cal." | **Keep** | This is the spine of the app: marking "I'm in" writes both an attendance record and a calendar event in one action. |
 | "Community suggested based on Insta." | **Cut** | Not just descoped — not currently buildable against Instagram's API (see above). Replace with an invite link for your one pilot group; revisit in-app-graph-based suggestions once there's more than one community. |
@@ -82,8 +82,8 @@ Nothing in the "cut" list is wrong — it's mostly right, for a later version wi
 | Tab | What's on it |
 |---|---|
 | **Feed** | Reverse-chron: friends marking "I'm in" on this week's runs/games/meetups, manual posts, likes/replies |
-| **Activities** | Recurring clubs & meetups (primary) plus one-off posts and races (secondary), filtered by day/time and category (built — see `build-tracker.md`, Aug 5, 2026). A dedicated "friends going" filter isn't built; who's going is already visible on every card and the detail view, just not filterable down to "only where my friends are in" |
-| **Profile** | Activity interests, day-of-week availability, your upcoming "I'm in" list |
+| **Activities** | Recurring clubs & meetups (primary) plus one-off posts and races (secondary), filtered by day/time and category (built — see `build-tracker.md`, Aug 5, 2026). Two more passive signals from Profile (built same day): activities matching your interests are highlighted/sorted first, and activities on a day you've marked unavailable are dimmed (not hidden). A dedicated "friends going" filter isn't built; who's going is already visible on every card and the detail view, just not filterable down to "only where my friends are in" |
+| **Profile** | Name, account info, your upcoming "I'm in" list, activity interests (category chips), day-of-week availability |
 | **Group** | Members of the pilot community, invite link |
 
 Messaging and Subscription tabs from the original sketch are dropped for the pilot — replies on posts substitute for messaging, and there's nothing to charge for yet.
@@ -92,12 +92,11 @@ Messaging and Subscription tabs from the original sketch are dropped for the pil
 
 | Entity | Key fields | Note |
 |---|---|---|
-| `User` | name, email, google_refresh_token | Refresh token scoped to Calendar write only |
-| `Interest` | label | Starter set: running, cycling, climbing, pickup sports, hiking, yoga |
-| `Availability` | user_id, day_of_week, is_open | 7 rows per user |
+| `User` | name, email, google_refresh_token, interested_categories | Refresh token scoped to Calendar write only. `interested_categories` reuses `Activity.category`'s enum rather than a separate freeform `Interest` taxonomy — see `architecture.md` Decision log |
+| `Availability` | user_id, day_of_week, is_open | 7 possible rows per user; absence of a row for a day means available (soft default) |
 | `Community` | name, invite_code | One row for the pilot; table exists so it isn't hardcoded |
 | `Membership` | user_id, community_id | |
-| `Activity` | title, category, location, recurrence (`weekly`\|`one_off`), day_of_week (nullable), source (`manual`\|`community`\|`eventbrite`), organizer_id | The club or meetup itself — e.g. "Thursday morning run club." `organizer_id` is the only user who can edit the Activity or its Occurrences |
+| `Activity` | title, category (fixed enum: `fitness`\|`outdoors`\|`arts_culture`\|`social`\|`other`), location, recurrence (`weekly`\|`one_off`), day_of_week (nullable), default_start_time (nullable, `HH:mm` NY wall-clock), source (`manual`\|`community`\|`eventbrite`\|`imported_link`), organizer_id (nullable), external_id (nullable, unique) | The club or meetup itself — e.g. "Thursday morning run club." `organizer_id` is the only user who can edit the Activity or its Occurrences, and is nullable for Eventbrite/paste-link-imported activities nobody in the app organizes. `category` started as freeform text, converted to a fixed enum once the Activities tab needed a real type filter (§6, `architecture.md` Decision log) |
 | `Occurrence` | activity_id, date, starts_at, location_override (nullable), status (`scheduled`\|`cancelled`) | One dated instance of an Activity; what people actually mark "I'm in" against. `status` lets the organizer cancel a single week (rain, etc.) without deleting the recurring Activity |
 | `Attendance` | user_id, occurrence_id, status, gcal_event_id | `gcal_event_id` links back for future edit/cancel sync |
 | `Post` | user_id, body, occurrence_id (nullable) | Manual "anyone want to…" posts; can optionally spin up a one-off Occurrence |
@@ -112,7 +111,7 @@ Messaging and Subscription tabs from the original sketch are dropped for the pil
 **Eventbrite API.** Now a secondary source: free tier, useful for filling in real one-off races, charity runs, and outdoor festivals around NYC, but no longer the backbone of the content the original draft assumed.
 
 **One-off event sourcing, revised (Phase 8 build, Aug 2026).** Checked during the build: Eventbrite's public "search all events by location" API was restricted around 2019, and neither Luma nor Partiful offer a comparable public API either — Luma's is unofficial/undocumented, Partiful has none at all. None of the three actually support the "pull real events near NYC" plan this section originally assumed with a free key. Revised to two platform-agnostic mechanisms instead of chasing any one platform's API:
-- **Paste-link import** (built): someone pastes a URL to an event they found — on Luma, Partiful, Eventbrite, anywhere — and the app fetches that single page's own public structured data (schema.org `Event` markup, or OpenGraph tags as a fallback; the same metadata a page publishes so it looks good when shared on iMessage/Twitter) to create a one-off Activity. One fetch of a page a real person chose to share, not bulk scraping.
+- **Paste-link import** (built): someone pastes a URL to an event they found — on Luma, Partiful, Eventbrite, anywhere — and the app fetches that single page's own public structured data (schema.org `Event` markup, or OpenGraph tags as a fallback; the same metadata a page publishes so it looks good when shared on iMessage/Twitter) to create a one-off Activity. One fetch of a page a real person chose to share, not bulk scraping. The person who pastes the link becomes its organizer (added after the birthday-invite use case surfaced that nobody could otherwise fix a typo or cancel their own imported event) — this is the one exception to "imported activities have no organizer" (Eventbrite-sourced ones still don't, since nobody in the app actually pasted those). Visibility is all-or-nothing within the one shared community, not a real guest list — the app doesn't know who was actually invited on Partiful/Luma/Eventbrite, only who's a member of your one pilot community.
 - **Calendar-feed subscription** (direction only, not yet built — platform iCal availability needs verification first, same as the Eventbrite lesson): subscribe once to a community/organizer's public iCal feed (where one exists) so new events flow in automatically via the same daily cron already generating `WEEKLY` Activity occurrences, rather than needing someone to paste every individual link.
 
 Eventbrite's actual bulk-search API integration (`src/lib/eventbrite/refresh-cache.ts`) is built but unwired pending real access verification — see `architecture.md` and `build-tracker.md` for the full detail.
@@ -123,7 +122,7 @@ Eventbrite's actual bulk-search API integration (`src/lib/eventbrite/refresh-cac
 
 Since the pilot group already has a real standing activity, the bar is higher than "did anyone use it" — it's "did the app replace the group chat for something that already happens every week."
 
-- Every pilot member completes a profile (activity interests + availability) in the first session
+- Every pilot member sets at least one interest and touches availability once, in the first session
 - The organizer enters the Thursday run as an Activity themselves, without you doing it for them — the clearest signal the tool beats texting the group
 - At least half the pilot subset marks "I'm in" on that week's Occurrence in week one
 - At least one week where someone decides whether to show up *based on the app* rather than asking in the group chat
@@ -151,7 +150,7 @@ Execute the sponsorships + subscription plan from §14. Not worth building in de
 
 **Name: Snalp or Prog?** Prog reads clearer at a glance ("programming" your week); Snalp has more personality but needs a beat of explanation ("plans, backwards"). Worth a quick gut-check with the pilot group rather than deciding solo.
 
-**How strict should the day-of-week availability be?** A hard filter (never show Monday Occurrences) versus a soft signal (show them, dimmed) changes the Activities tab's information density — worth deciding before building the filter logic.
+**How strict should the day-of-week availability be?** Resolved: soft signal, not a hard filter — an unavailable day dims the Activity card rather than hiding it (§4, §6). Chosen over hiding because a hard filter risked someone missing a friend's activity just because they'd marked themselves unavailable that day, which matters more in a small friend-group pilot than a clean list.
 
 **Public feed visibility for manual posts?** The original sketch mentioned "public or close friends only" — with one pilot community, that distinction doesn't exist yet. Worth explicitly deferring rather than half-building.
 

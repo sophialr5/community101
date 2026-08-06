@@ -8,6 +8,7 @@ import type {
   ImportLinkInput,
   PatchActivityInput,
   PatchOccurrenceInput,
+  PatchProfileInput,
 } from "@/lib/api/schemas";
 import type { listActivities, patchActivity } from "@/lib/api/handlers/activities";
 import type { getOccurrence, patchOccurrence } from "@/lib/api/handlers/occurrences";
@@ -15,6 +16,7 @@ import type { listFeed } from "@/lib/api/handlers/feed";
 import type { createAttendance } from "@/lib/api/handlers/attendance";
 import type { createPost } from "@/lib/api/handlers/posts";
 import type { importActivityFromLink } from "@/lib/api/handlers/import-link";
+import type { getProfile, patchProfile } from "@/lib/api/handlers/profile";
 
 export class ApiError extends Error {
   constructor(
@@ -96,6 +98,14 @@ export const apiClient = {
   importActivityFromLink: (input: ImportLinkInput) =>
     request<Awaited<ReturnType<typeof importActivityFromLink>>>("/api/activities/import-link", {
       method: "POST",
+      body: JSON.stringify(input),
+    }),
+
+  getProfile: () => request<Awaited<ReturnType<typeof getProfile>>>("/api/profile"),
+
+  patchProfile: (input: PatchProfileInput) =>
+    request<Awaited<ReturnType<typeof patchProfile>>>("/api/profile", {
+      method: "PATCH",
       body: JSON.stringify(input),
     }),
 };

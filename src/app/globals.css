@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
+/* Nordic/Scandinavian palette: warm neutrals (linen, stone, bark) instead of
+   pure black/white, muted sage as the primary accent, warm clay as the
+   secondary/destructive accent — natural, calm, low-contrast. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #faf7f2;
+  --foreground: #2b2a26;
+  --card: #ffffff;
+  --card-foreground: #2b2a26;
+  --muted: #f1ebdf;
+  --muted-foreground: #8c8578;
+  --border: #e3ddd0;
+  --primary: #4b5d45;
+  --primary-foreground: #faf7f2;
+  --accent: #b8714e;
+  --accent-foreground: #faf7f2;
+  --destructive: #a6503d;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #211f1b;
+    --foreground: #ede7dc;
+    --card: #29261f;
+    --card-foreground: #ede7dc;
+    --muted: #322e27;
+    --muted-foreground: #a39c8c;
+    --border: #3a362f;
+    --primary: #8aa080;
+    --primary-foreground: #211f1b;
+    --accent: #d08865;
+    --accent-foreground: #211f1b;
+    --destructive: #d3927a;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  /* Was hardcoded to Arial before, silently overriding the Geist font already
+     loaded via --font-geist-sans/--font-sans — never actually applied. */
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }

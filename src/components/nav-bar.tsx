@@ -16,15 +16,15 @@ export function NavBar() {
   const pathname = usePathname();
 
   return (
-    <nav className="sticky bottom-0 z-10 flex border-t border-black/10 bg-background dark:border-white/10">
+    <nav className="sticky bottom-0 z-10 flex border-t border-border bg-card">
       {TABS.map((tab) => {
         const isActive = pathname.startsWith(tab.href);
         return (
           <Link
             key={tab.href}
             href={tab.href}
-            className={`flex flex-1 flex-col items-center gap-1 py-3 text-xs font-medium ${
-              isActive ? "text-foreground" : "text-zinc-500 dark:text-zinc-400"
+            className={`flex flex-1 flex-col items-center gap-1 py-3 text-xs font-medium tracking-wide transition-colors ${
+              isActive ? "text-primary" : "text-muted-foreground"
             }`}
           >
             {tab.label}

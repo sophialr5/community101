@@ -14,20 +14,28 @@ export default async function GroupPage() {
   const inviteUrl = `${protocol}://${host}/invite/${community.inviteCode}`;
 
   return (
-    <div className="flex flex-col gap-6 px-4 py-4">
+    <div className="flex flex-col gap-6 px-4 py-5">
       <div>
-        <h1 className="text-lg font-semibold">{community.name}</h1>
-        <p className="text-sm text-zinc-500">
+        <h1 className="text-xl font-medium tracking-tight">{community.name}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
           {members.length} member{members.length === 1 ? "" : "s"}
         </p>
       </div>
 
       <InviteLinkCard url={inviteUrl} />
 
-      <ul className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-4">
         {members.map((m) => (
           <li key={m.id} className="flex items-center gap-3">
-            {m.user.image && <Image src={m.user.image} alt="" width={36} height={36} className="rounded-full" />}
+            {m.user.image && (
+              <Image
+                src={m.user.image}
+                alt=""
+                width={36}
+                height={36}
+                className="rounded-full border border-border"
+              />
+            )}
             <span className="text-sm font-medium">{m.user.name}</span>
           </li>
         ))}

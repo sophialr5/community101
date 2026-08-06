@@ -19,7 +19,7 @@ export default async function ActivitiesPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="px-4 pt-4 text-lg font-semibold">Activities</h1>
+      <h1 className="px-4 pt-5 pb-1 text-xl font-medium tracking-tight">Activities</h1>
       <ActivitiesList communityId={community.id} initialData={activities} />
     </div>
   );
