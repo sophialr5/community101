@@ -358,7 +358,7 @@ Not tasks to build — a checklist to run *against scope creep* before calling t
 
 → *mvp-spec.md* §9
 
-- [ ] The organizer can enter the Thursday run as an `Activity` themselves, unaided — the clearest real signal the tool beats texting the group — **needs the real pilot organizer, not something buildable/testable by me**
+- [ ] The organizer can enter the Thursday run as an `Activity` themselves, unaided — the clearest real signal the tool beats texting the group — **needs the real pilot organizer, not something buildable/testable by me**. Worth flagging: as of Aug 2026, "unaided" has a real limit — there's no UI to create an Activity from scratch (see `mvp-spec.md` §4, decided out of scope for now). The organizer can only self-serve this via paste-link import, and only if the real run club has an actual external listing somewhere. If it doesn't, this item needs an assisted one-off database insert instead, not a true unaided UI flow — worth deciding before this is called done.
 - [ ] Every pilot member completes their profile (interests + availability) — **needs the real pilot group**
 - [ ] Invite link tested with at least one person outside the original pilot subset — **needs a real outside person**
 - [x] End-to-end walkthrough: mark "I'm in" → confirm the event actually appears on a real Google Calendar — verified live (Aug 6, 2026, with permission): clicked the real "I'm in" button on the real signed-in account for a real Occurrence, `POST /api/attendance` returned 201, and the `Attendance` row landed with `calendarSyncStatus = SYNCED` and a real `gcalEventId` — a genuine Google Calendar insert, not the Phase 5 service-function-level check
