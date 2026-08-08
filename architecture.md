@@ -87,6 +87,30 @@ A single helper, `requireCommunityMembership(userId, communityId)`, is called at
 
 This is the one piece of "scaling for later" done now rather than deferred: retrofitting a membership check after queries are already written ad hoc means touching every query in the codebase to find and fix the ones that forgot it. Writing every query through these two helpers from the first line of code costs almost nothing today and is the difference between "add a second community" being a config change versus a security audit.
 
+## Joining a community
+
+No auto-join anywhere — `Membership` rows are only ever created by explicitly confirming on the `/invite/[code]` screen (see "Invite link redemption" in Open technical decisions, resolved Phase 7). Signing in and having a valid invite link loaded are both necessary but neither alone is sufficient:
+
+```mermaid
+flowchart TD
+    A[Visit the app] --> B{Signed in?}
+    B -- No --> C["Sign in with Google<br/>(also grants Calendar access)"]
+    C --> D{Member of this<br/>deployment's Community?}
+    B -- Yes --> D
+    D -- Yes --> E["/activities<br/>normal app access"]
+    D -- No --> F["'You're signed in, but not\nin a group yet' screen"]
+    F --> G["Visit /invite/&lt;code&gt;"]
+    G --> H{Signed in?}
+    H -- No --> C
+    H -- Yes --> I{Already a member?}
+    I -- Yes --> E
+    I -- No --> J["'Join &lt;Community&gt;?'<br/>confirm screen"]
+    J -- Click Join --> K[Membership row created]
+    K --> E
+```
+
+**Dev and production don't share a `Community`.** Each deployment has its own database (see "Deployment & environment"), so local dev's "Pilot Community" and production's "Pilot Community" are unrelated rows in unrelated databases that merely happen to share the invite code string `pilot-community` — joining one has no effect on the other. Worth remembering before assuming a membership or Activity created in one environment shows up in the other.
+
 ## Data access
 
 Every read pattern the app actually has gets **one** function, reused by every caller that needs that exact shape — not a mega-function covering everything, since a list view and a detail view legitimately need different projections, and forcing them to share would just move the over-fetching problem rather than fix it.
