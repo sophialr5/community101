@@ -204,6 +204,14 @@ function ImportLinkForm({ communityId, onImported }: { communityId: string; onIm
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!url.trim()) return;
+    // The app has no concept of a source platform's actual guest list — importing
+    // publishes the page's public preview data (title/date/location) as an Activity
+    // visible to everyone in the community, indefinitely, not a one-time private
+    // share the way pasting the link into a text thread would be. One explicit
+    // checkpoint before that happens, same pattern as delete's confirm step below.
+    if (!window.confirm("This event will be visible to everyone in your community. Don't add links to private or invite-only events. Continue?")) {
+      return;
+    }
     setError(null);
     setSuccess(null);
     startTransition(async () => {
@@ -238,6 +246,9 @@ function ImportLinkForm({ communityId, onImported }: { communityId: string; onIm
       <label className="text-xs font-medium text-muted-foreground">
         Paste a link to an event (Luma, Partiful, Eventbrite, anywhere)
       </label>
+      <p className="text-xs text-muted-foreground">
+        Visible to everyone in your community — not just people invited on the original link. Public events only.
+      </p>
       <input
         type="url"
         value={url}
