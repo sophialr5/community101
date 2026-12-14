@@ -46,7 +46,9 @@ The same three checks run on GitHub for every pull request that touches this fol
 app/
   main.py             FastAPI app and routes
   config.py           settings from environment variables / .env
-  supabase_client.py  Supabase clients (per-user, and server-only)
+  auth.py             who is signed in: token checks and sign-in cookies
+  routes/             pages grouped by feature (sign-in, profile)
+  supabase_client.py  Supabase clients (signed-out, per-user, and server-only)
   templates/          Jinja2 HTML pages
   static/             CSS and other files served as-is
 supabase/migrations/   database schema and privacy rules (SQL)
@@ -68,3 +70,11 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest 
 ```
 
 GitHub runs them on every pull request with a throwaway Postgres.
+
+## Sign-in setup (Supabase dashboard)
+
+Sign-in is a 6-digit code by email, or Google. Three settings in Supabase make it work:
+
+1. **Authentication → URL Configuration:** set **Site URL** to `http://localhost:8000` for now, and add `http://localhost:8000/auth/callback` under **Redirect URLs**. Add the real domain's `/auth/callback` once the app is deployed.
+2. **Authentication → Emails → Magic Link** template: replace the link with the code, for example `<p>Your Run It Back code is <strong>{{ .Token }}</strong></p>`. This makes the email show a code people type in, instead of a link that sends them to their mail app.
+3. **Authentication → Sign In / Providers → Google:** needs a Google Cloud OAuth client. Until it's set up, the Google button shows an error and email codes still work.

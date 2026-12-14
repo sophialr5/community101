@@ -13,12 +13,17 @@ class Settings(BaseSettings):
 
     # Empty until a Supabase project exists, so the app and tests still start without one.
     supabase_url: str = ""
-    supabase_anon_key: str = ""
-    supabase_service_role_key: str = ""
+    supabase_publishable_key: str = ""
+    supabase_secret_key: str = ""
 
     @property
     def supabase_configured(self) -> bool:
-        return bool(self.supabase_url and self.supabase_anon_key)
+        return bool(self.supabase_url and self.supabase_publishable_key)
+
+    @property
+    def secure_cookies(self) -> bool:
+        """Only send sign-in cookies over HTTPS once the app is on a real domain."""
+        return self.app_base_url.startswith("https://")
 
 
 @lru_cache

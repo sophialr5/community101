@@ -24,3 +24,40 @@ body {
 
 h1 { color: var(--accent); }
 p { color: var(--muted); }
+
+/* Forms and buttons: big tap targets for cold hands after a run. */
+label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
+label.checkbox { display: flex; gap: 0.5rem; align-items: center; font-weight: 400; }
+
+input[type="email"], input[type="text"], input:not([type]) {
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 1rem;
+  border: 1px solid #bdbdbd;
+  border-radius: 8px;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  margin-top: 1rem;
+  padding: 0.85rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button.link {
+  background: none;
+  color: var(--accent);
+  font-weight: 400;
+}
+
+.divider { text-align: center; margin: 1.5rem 0 0; }
+.error { color: #b3261e; }

@@ -27,7 +27,7 @@ def test_pages_are_not_indexed():
 
 def test_supabase_client_refuses_without_config(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "")
-    monkeypatch.setenv("SUPABASE_ANON_KEY", "")
+    monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "")
     get_settings.cache_clear()
     with pytest.raises(supabase_client.SupabaseNotConfigured):
         supabase_client.service_client()

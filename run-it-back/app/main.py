@@ -11,24 +11,26 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
-from fastapi.templating import Jinja2Templates
 
-from app.config import get_settings
+from app.auth import OptionalUser, apply_refreshed_cookies
+from app.routes import auth, profile
+from app.templating import templates
 
 BASE_DIR = Path(__file__).resolve().parent
 
 app = FastAPI(title="Run It Back")
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
-
-templates = Jinja2Templates(directory=BASE_DIR / "templates")
+app.include_router(auth.router)
+app.include_router(profile.router)
 
 
 @app.middleware("http")
-async def no_indexing(request: Request, call_next):
-    # The spec says groups and profiles are never searchable, so no page is indexed.
+async def response_headers(request: Request, call_next):
     response = await call_next(request)
+    # The spec says groups and profiles are never searchable, so no page is indexed.
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    apply_refreshed_cookies(request, response)
     return response
 
 
@@ -39,9 +41,5 @@ def health() -> dict:
 
 
 @app.get("/", response_class=HTMLResponse)
-def home(request: Request):
-    return templates.TemplateResponse(
-        request,
-        "home.html",
-        {"app_name": get_settings().app_name},
-    )
+def home(request: Request, user: OptionalUser):
+    return templates.TemplateResponse(request, "home.html", {"user": user})

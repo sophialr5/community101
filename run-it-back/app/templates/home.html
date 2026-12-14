@@ -2,4 +2,11 @@
 {% block content %}
   <h1>{{ app_name }}</h1>
   <p>Met someone at the run? Scan the QR code at your next session to see who was there.</p>
+  {% if user %}
+    <form method="post" action="/signout">
+      <button type="submit" class="link">Sign out</button>
+    </form>
+  {% else %}
+    <a class="button" href="/signin">Sign in</a>
+  {% endif %}
 {% endblock %}
