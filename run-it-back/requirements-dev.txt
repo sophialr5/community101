@@ -3,3 +3,4 @@
 httpx2==2.18.1  # used by FastAPI's TestClient
 pytest==9.2.0
 ruff==0.17.7
+psycopg[binary]==3.3.10  # database privacy tests

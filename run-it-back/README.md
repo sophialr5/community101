@@ -49,5 +49,22 @@ app/
   supabase_client.py  Supabase clients (per-user, and server-only)
   templates/          Jinja2 HTML pages
   static/             CSS and other files served as-is
-tests/                pytest tests
+supabase/migrations/   database schema and privacy rules (SQL)
+tests/                pytest tests (tests/db checks the privacy rules)
 ```
+
+## Database
+
+The database schema lives in `supabase/migrations/`, one SQL file per change, applied in name order. Every table has row-level security, so the privacy rules from the spec (only attendees see an event's attendee list, blocks hide people both ways, no public directory) hold no matter which page asks.
+
+To apply the migrations to your Supabase project, either paste each file into the Supabase dashboard's SQL Editor in order, or use the [Supabase CLI](https://supabase.com/docs/guides/cli): `supabase link` once, then `supabase db push`.
+
+### Testing the privacy rules
+
+`tests/db/` signs in as different people against a real Postgres and checks what each one can see. These tests need a Postgres server and are skipped without one:
+
+```bash
+TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest tests/db
+```
+
+GitHub runs them on every pull request with a throwaway Postgres.
