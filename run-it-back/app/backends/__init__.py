@@ -14,32 +14,42 @@ keys are set and the mock otherwise.
 from functools import lru_cache
 
 from app.backends.base import (
+    MESSAGE_MAX_LENGTH,
     Attendee,
     AuthError,
     Backend,
     CheckInError,
+    ConnectionStates,
     Event,
     Group,
+    InboxItem,
+    Message,
     NotAllowed,
     NotFound,
     Photo,
     Profile,
     Session,
+    Thread,
 )
 from app.config import get_settings
 
 __all__ = [
+    "MESSAGE_MAX_LENGTH",
     "Attendee",
     "AuthError",
     "Backend",
     "CheckInError",
+    "ConnectionStates",
     "Event",
     "Group",
+    "InboxItem",
+    "Message",
     "NotAllowed",
     "NotFound",
     "Photo",
     "Profile",
     "Session",
+    "Thread",
     "get_backend",
 ]
 

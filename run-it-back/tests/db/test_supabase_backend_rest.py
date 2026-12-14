@@ -184,3 +184,49 @@ def test_unknown_invite_link(backend, person):
     sam, token = person("Sam")
     with pytest.raises(NotFound):
         backend.join_group(token, sam, "not-a-real-link")
+
+
+def test_connect_and_chat(backend, person):
+    maya, maya_token = person("Maya")
+    jo, jo_token = person("Jo")
+    sam, sam_token = person("Sam")
+    group = backend.create_group(maya_token, maya, "Chatty Runners")
+    event = backend.start_event(maya_token, maya, group.id, "Run", datetime.now(UTC), None)
+    backend.check_in(maya_token, maya, event.qr_token)
+    backend.check_in(jo_token, jo, event.qr_token)
+
+    assert backend.connect(maya_token, maya, event.id, jo) is None
+    assert backend.connection_states(maya_token, maya).tapped == {jo}
+    assert backend.connection_states(jo_token, jo).tapped == set()
+
+    thread_id = backend.connect(jo_token, jo, event.id, maya)
+    assert thread_id
+    assert backend.connection_states(maya_token, maya).threads == {jo: thread_id}
+    assert backend.connection_states(maya_token, maya).tapped == set()
+
+    thread = backend.get_thread(maya_token, maya, thread_id)
+    assert [p.first_name for p in thread.others] == ["Jo"]
+
+    backend.send_message(maya_token, maya, thread_id, "coffee after the run?")
+    [item] = backend.inbox(jo_token, jo)
+    assert (item.other_name, item.last_body, item.unread) == (
+        "Maya",
+        "coffee after the run?",
+        True,
+    )
+    backend.mark_read(jo_token, jo, thread_id)
+    assert backend.inbox(jo_token, jo)[0].unread is False
+
+    backend.send_message(jo_token, jo, thread_id, "yes!")
+    assert [m.body for m in backend.messages(maya_token, maya, thread_id)] == [
+        "coffee after the run?",
+        "yes!",
+    ]
+
+    with pytest.raises(NotAllowed):
+        backend.connect(sam_token, sam, event.id, maya)  # Sam wasn't there
+    with pytest.raises(NotFound):
+        backend.get_thread(sam_token, sam, thread_id)
+    with pytest.raises(NotAllowed):
+        backend.send_message(sam_token, sam, thread_id, "hi")
+    assert backend.messages(sam_token, sam, thread_id) == []

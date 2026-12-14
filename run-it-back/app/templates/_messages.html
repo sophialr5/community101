@@ -1,0 +1,9 @@
+{% for message in messages %}
+  <div class="message {% if message.sender_id == me %}mine{% endif %}">
+    {% if message.sender_id != me and thread.others | length > 1 %}<span class="sender">{{ names.get(message.sender_id, "Deleted user") }}</span>{% endif %}
+    <p>{{ message.body }}</p>
+    <time class="small">{{ message.created_at | local_time("%-I:%M %p · %b %-d") }}</time>
+  </div>
+{% else %}
+  <p class="muted center">No messages yet. Say hi!</p>
+{% endfor %}

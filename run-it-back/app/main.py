@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import OptionalUser, apply_refreshed_cookies
-from app.routes import auth, checkin, groups, profile
+from app.routes import auth, chat, checkin, groups, profile
 from app.templating import templates
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -27,6 +27,7 @@ app.include_router(auth.router)
 app.include_router(profile.router)
 app.include_router(groups.router)
 app.include_router(checkin.router)
+app.include_router(chat.router)
 
 
 @app.middleware("http")

@@ -10,6 +10,7 @@ from functools import lru_cache
 
 import jwt
 from postgrest.exceptions import APIError
+from postgrest.types import ReturnMethod
 from supabase_auth import SyncMemoryStorage
 
 from app import supabase_client
@@ -18,13 +19,17 @@ from app.backends.base import (
     AuthError,
     CheckInError,
     Claims,
+    ConnectionStates,
     Event,
     Group,
+    InboxItem,
+    Message,
     NotAllowed,
     NotFound,
     Photo,
     Profile,
     Session,
+    Thread,
 )
 from app.config import get_settings
 
@@ -341,3 +346,95 @@ class SupabaseBackend:
             for r in rows
             if r.get("profiles")
         ]
+
+    # Connect. public.connect checks that you were both checked in, isn't
+    # blocked, and isn't over the tap limit; see the connections migration.
+
+    def connect(self, access_token, user_id, event_id, other_id):
+        try:
+            return (
+                self._db(access_token)
+                .rpc("connect", {"p_event_id": event_id, "p_to_id": other_id})
+                .execute()
+                .data
+            )
+        except APIError as error:
+            raise NotAllowed(other_id) from error
+
+    def connection_states(self, access_token: str, user_id: str) -> ConnectionStates:
+        db = self._db(access_token)
+        taps = db.table("connection_taps").select("to_id").execute().data
+        pairs = db.table("connections").select("user_a, user_b, thread_id").execute().data
+        threads = {
+            (p["user_b"] if p["user_a"] == user_id else p["user_a"]): p["thread_id"] for p in pairs
+        }
+        tapped = frozenset(t["to_id"] for t in taps if t["to_id"] not in threads)
+        return ConnectionStates(tapped=tapped, threads=threads)
+
+    # Chat
+
+    def inbox(self, access_token: str, user_id: str) -> list[InboxItem]:
+        rows = self._db(access_token).rpc("my_inbox", {}).execute().data or []
+        return [
+            InboxItem(
+                r["thread_id"],
+                r["other_id"],
+                r["other_name"],
+                r["other_photo"],
+                r["last_body"],
+                datetime.fromisoformat(r["last_at"]),
+                r["unread"],
+            )
+            for r in rows
+        ]
+
+    def get_thread(self, access_token: str, user_id: str, thread_id: str) -> Thread:
+        rows = (
+            self._db(access_token)
+            .table("thread_members")
+            .select("profile_id, profiles(first_name, photo_path)")
+            .eq("thread_id", thread_id)
+            .execute()
+            .data
+        )
+        others = [r for r in rows if r["profile_id"] != user_id]
+        # A profile hidden by a block comes back empty: treat the chat as gone.
+        if len(others) == len(rows) or any(not r.get("profiles") for r in others):
+            raise NotFound(thread_id)
+        return Thread(
+            thread_id,
+            [
+                Attendee(r["profile_id"], r["profiles"]["first_name"], r["profiles"]["photo_path"])
+                for r in others
+            ],
+        )
+
+    def messages(self, access_token: str, user_id: str, thread_id: str) -> list[Message]:
+        rows = (
+            self._db(access_token)
+            .table("messages")
+            .select("id, sender_id, body, created_at")
+            .eq("thread_id", thread_id)
+            .order("id", desc=True)
+            .limit(100)
+            .execute()
+            .data
+        )
+        return [
+            Message(r["id"], r["sender_id"], r["body"], datetime.fromisoformat(r["created_at"]))
+            for r in reversed(rows)
+        ]
+
+    def send_message(self, access_token, user_id, thread_id, body):
+        try:
+            self._db(access_token).table("messages").insert(
+                {"thread_id": thread_id, "sender_id": user_id, "body": body},
+                returning=ReturnMethod.minimal,
+            ).execute()
+        except APIError as error:
+            raise NotAllowed(thread_id) from error
+
+    def mark_read(self, access_token: str, user_id: str, thread_id: str) -> None:
+        self._db(access_token).table("thread_members").update(
+            {"last_read_at": datetime.now(UTC).isoformat()}, returning=ReturnMethod.minimal
+        ).eq("thread_id", thread_id).eq("profile_id", user_id).execute()

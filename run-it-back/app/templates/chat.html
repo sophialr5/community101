@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ thread.others | map(attribute="first_name") | join(", ") }} · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/connections">&larr; Connections</a></p>
+  <div class="chat-header">
+    {% for person in thread.others %}
+      {% with photo_path=person.photo_path, first_name=person.first_name, size=36 %}{% include "_avatar.html" %}{% endwith %}
+    {% endfor %}
+    <h1>{{ thread.others | map(attribute="first_name") | join(", ") }}</h1>
+  </div>
+
+  <div id="messages" class="messages"
+       hx-get="/chat/{{ thread.id }}/messages" hx-trigger="load, every 10s" hx-swap="innerHTML scroll:bottom">
+    {% include "_messages.html" %}
+  </div>
+
+  <form method="post" action="/chat/{{ thread.id }}" class="send"
+        hx-post="/chat/{{ thread.id }}" hx-target="#messages" hx-swap="innerHTML scroll:bottom"
+        hx-on::after-request="if (event.detail.successful) this.reset()">
+    <label for="body" class="visually-hidden">Message</label>
+    <textarea id="body" name="body" rows="2" maxlength="2000" required placeholder="Message"></textarea>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <button type="submit">Send</button>
+  </form>
+  <p class="muted small">New messages show up within 10 seconds.</p>
+{% endblock %}

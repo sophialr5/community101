@@ -44,21 +44,20 @@ def _attendees(user, event_id: str):
     except (NotFound, NotAllowed):
         # Only people checked in to this event may see who else is here.
         raise HTTPException(status_code=404, detail="Not found") from None
-    return event, people
+    states = backend.connection_states(user.access_token, user.id)
+    return {"event": event, "attendees": people, "states": states, "me": user.id}
 
 
 @router.get("/events/{event_id}/people", response_class=HTMLResponse)
 def people(request: Request, event_id: str, user: SignedInUser):
-    event, attendees = _attendees(user, event_id)
-    return templates.TemplateResponse(
-        request, "people.html", {"event": event, "attendees": attendees, "me": user.id}
-    )
+    return templates.TemplateResponse(request, "people.html", _attendees(user, event_id))
+
+
+def people_list_response(request: Request, event_id: str, user):
+    return templates.TemplateResponse(request, "_people_list.html", _attendees(user, event_id))
 
 
 @router.get("/events/{event_id}/people/list", response_class=HTMLResponse)
 def people_list(request: Request, event_id: str, user: SignedInUser):
     """Just the list, for the page to swap in every 10 seconds."""
-    event, attendees = _attendees(user, event_id)
-    return templates.TemplateResponse(
-        request, "_people_list.html", {"event": event, "attendees": attendees, "me": user.id}
-    )
+    return people_list_response(request, event_id, user)

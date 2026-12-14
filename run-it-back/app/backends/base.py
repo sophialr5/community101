@@ -94,6 +94,42 @@ class Attendee:
     photo_path: str | None
 
 
+@dataclass(frozen=True)
+class ConnectionStates:
+    """For drawing Connect buttons: who you tapped, and who you're connected to."""
+
+    tapped: frozenset[str]  # profile ids you tapped that haven't tapped you back
+    threads: dict[str, str]  # connected profile id -> your direct chat with them
+
+
+@dataclass(frozen=True)
+class InboxItem:
+    thread_id: str
+    other_id: str
+    other_name: str
+    other_photo: str | None
+    last_body: str | None
+    last_at: datetime
+    unread: bool
+
+
+@dataclass(frozen=True)
+class Message:
+    id: int
+    sender_id: str | None  # None once the sender deletes their account
+    body: str
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class Thread:
+    id: str
+    others: list[Attendee]  # everyone in the chat except you
+
+
+MESSAGE_MAX_LENGTH = 2000
+
+
 class Backend(Protocol):
     is_demo: bool
     supports_google: bool
@@ -162,3 +198,24 @@ class Backend(Protocol):
 
     def attendees(self, access_token: str, user_id: str, event_id: str) -> list[Attendee]:
         """Only for people checked in to the event (NotAllowed otherwise), oldest first."""
+
+    # Connect. Only with someone you were checked in with (NotAllowed otherwise).
+    def connect(self, access_token: str, user_id: str, event_id: str, other_id: str) -> str | None:
+        """Returns the direct chat's thread id once both have tapped, else None."""
+
+    def connection_states(self, access_token: str, user_id: str) -> ConnectionStates: ...
+
+    # Chat. Members only; a block hides the chat from both people.
+    def inbox(self, access_token: str, user_id: str) -> list[InboxItem]:
+        """Your chats, most recent activity first."""
+
+    def get_thread(self, access_token: str, user_id: str, thread_id: str) -> Thread:
+        """Raises NotFound unless you're in it and nobody in it blocked you or was blocked."""
+
+    def messages(self, access_token: str, user_id: str, thread_id: str) -> list[Message]:
+        """The latest 100 messages, oldest first."""
+
+    def send_message(self, access_token: str, user_id: str, thread_id: str, body: str) -> None:
+        """Raises NotAllowed if you can't write here."""
+
+    def mark_read(self, access_token: str, user_id: str, thread_id: str) -> None: ...

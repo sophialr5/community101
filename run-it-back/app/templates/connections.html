@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Connections · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/">&larr; Home</a></p>
+  <h1>Connections</h1>
+  {% if inbox %}
+    <ul class="list people">
+      {% for item in inbox %}
+        <li>
+          {% with photo_path=item.other_photo, first_name=item.other_name, size=36 %}{% include "_avatar.html" %}{% endwith %}
+          <a class="grow inbox-row" href="/chat/{{ item.thread_id }}">
+            <strong>{{ item.other_name }}</strong>{% if item.unread %} <span class="unread" aria-label="unread">●</span>{% endif %}<br>
+            <span class="muted small">{% if item.last_body %}{{ item.last_body | truncate(60) }}{% else %}Connected. Say hi!{% endif %}</span>
+          </a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No connections yet. At your next event, tap Connect on people you clicked with. When they tap you too, you can message here.</p>
+  {% endif %}
+{% endblock %}

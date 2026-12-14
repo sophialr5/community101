@@ -18,13 +18,17 @@ from app.backends.base import (
     AuthError,
     CheckInError,
     Claims,
+    ConnectionStates,
     Event,
     Group,
+    InboxItem,
+    Message,
     NotAllowed,
     NotFound,
     Photo,
     Profile,
     Session,
+    Thread,
 )
 
 ACCESS_TOKEN_SECONDS = 3600
@@ -47,6 +51,10 @@ class MockBackend:
         self._events: dict[str, Event] = {}
         self._check_ins: dict[tuple[str, str], datetime] = {}  # (event id, user id) -> time
         self._photos: dict[str, bytes] = {}  # photo path -> JPEG
+        self._taps: dict[tuple[str, str], datetime] = {}  # (from, to) -> time
+        self._connections: dict[frozenset[str], str] = {}  # pair -> thread id
+        self._thread_members: dict[str, dict[str, datetime]] = {}  # thread -> {user: last read}
+        self._messages: list[tuple[str, Message]] = []  # (thread id, message)
 
     # Sign-in
 
@@ -250,3 +258,98 @@ class MockBackend:
             for _, uid in here
             if uid in self._profiles
         ]
+
+    # Connect
+
+    def _checked_in(self, event_id: str, user_id: str) -> bool:
+        return (event_id, user_id) in self._check_ins
+
+    def connect(self, access_token, user_id, event_id, other_id):
+        self._caller(access_token, user_id)
+        if (
+            other_id == user_id
+            or not self._checked_in(event_id, user_id)
+            or not self._checked_in(event_id, other_id)
+        ):
+            raise NotAllowed(other_id)
+        pair = frozenset((user_id, other_id))
+        with self._lock:
+            if pair in self._connections:
+                return self._connections[pair]
+            self._taps.setdefault((user_id, other_id), datetime.now(UTC))
+            if (other_id, user_id) not in self._taps:
+                return None
+            thread_id = str(uuid.uuid4())
+            now = datetime.now(UTC)
+            self._thread_members[thread_id] = {user_id: now, other_id: now}
+            self._connections[pair] = thread_id
+            return thread_id
+
+    def connection_states(self, access_token: str, user_id: str) -> ConnectionStates:
+        self._caller(access_token, user_id)
+        threads = {
+            next(iter(pair - {user_id})): tid
+            for pair, tid in self._connections.items()
+            if user_id in pair
+        }
+        tapped = frozenset(to for (frm, to) in self._taps if frm == user_id and to not in threads)
+        return ConnectionStates(tapped=tapped, threads=threads)
+
+    # Chat
+
+    def _member_of(self, thread_id: str, user_id: str) -> dict[str, datetime]:
+        members = self._thread_members.get(thread_id)
+        if members is None or user_id not in members:
+            raise NotFound(thread_id)
+        return members
+
+    def inbox(self, access_token: str, user_id: str) -> list[InboxItem]:
+        states = self.connection_states(access_token, user_id)
+        items = []
+        for other_id, thread_id in states.threads.items():
+            last_read = self._thread_members[thread_id][user_id]
+            mine = [m for tid, m in self._messages if tid == thread_id]
+            last = mine[-1] if mine else None
+            other = self._profiles[other_id]
+            items.append(
+                InboxItem(
+                    thread_id,
+                    other_id,
+                    other.first_name,
+                    other.photo_path,
+                    last.body if last else None,
+                    last.created_at if last else last_read,
+                    bool(last and last.sender_id != user_id and last.created_at > last_read),
+                )
+            )
+        return sorted(items, key=lambda i: i.last_at, reverse=True)
+
+    def get_thread(self, access_token: str, user_id: str, thread_id: str) -> Thread:
+        self._caller(access_token, user_id)
+        members = self._member_of(thread_id, user_id)
+        others = [
+            Attendee(uid, self._profiles[uid].first_name, self._profiles[uid].photo_path)
+            for uid in members
+            if uid != user_id
+        ]
+        return Thread(thread_id, others)
+
+    def messages(self, access_token: str, user_id: str, thread_id: str) -> list[Message]:
+        self._caller(access_token, user_id)
+        self._member_of(thread_id, user_id)
+        return [m for tid, m in self._messages if tid == thread_id][-100:]
+
+    def send_message(self, access_token, user_id, thread_id, body):
+        self._caller(access_token, user_id)
+        try:
+            self._member_of(thread_id, user_id)
+        except NotFound:
+            raise NotAllowed(thread_id) from None
+        with self._lock:
+            message = Message(len(self._messages) + 1, user_id, body, datetime.now(UTC))
+            self._messages.append((thread_id, message))
+
+    def mark_read(self, access_token: str, user_id: str, thread_id: str) -> None:
+        self._caller(access_token, user_id)
+        with self._lock:
+            self._member_of(thread_id, user_id)[user_id] = datetime.now(UTC)
