@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Done · {{ app_name }}{% endblock %}
+{% block content %}
+  <h1>Done</h1>
+  {% if reported %}<p class="success">Thanks for telling us. We'll look into it.</p>{% endif %}
+  {% if blocked %}<p>You blocked {{ person.first_name }}. You won't see each other anywhere in {{ app_name }}.</p>{% endif %}
+  <a class="button" href="/">Home</a>
+{% endblock %}

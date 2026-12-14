@@ -55,6 +55,8 @@ class MockBackend:
         self._connections: dict[frozenset[str], str] = {}  # pair -> thread id
         self._thread_members: dict[str, dict[str, datetime]] = {}  # thread -> {user: last read}
         self._messages: list[tuple[str, Message]] = []  # (thread id, message)
+        self._blocks: set[tuple[str, str]] = set()  # (blocker, blocked)
+        self.reports: list[dict] = []  # public so tests can look
 
     # Sign-in
 
@@ -147,8 +149,15 @@ class MockBackend:
                 self._photos.pop(profile.photo_path, None)
                 self._profiles[user_id] = replace(profile, photo_path=None)
 
+    def _blocked(self, a: str, b: str) -> bool:
+        return (a, b) in self._blocks or (b, a) in self._blocks
+
     def _can_see_profile(self, viewer_id: str, profile_id: str) -> bool:
         if viewer_id == profile_id:
+            return True
+        if self._blocked(viewer_id, profile_id):
+            return False
+        if frozenset((viewer_id, profile_id)) in self._connections:
             return True
         mine = {eid for (eid, uid) in self._check_ins if uid == viewer_id}
         return any(eid in mine for (eid, uid) in self._check_ins if uid == profile_id)
@@ -256,7 +265,7 @@ class MockBackend:
         return [
             Attendee(uid, self._profiles[uid].first_name, self._profiles[uid].photo_path)
             for _, uid in here
-            if uid in self._profiles
+            if uid in self._profiles and not self._blocked(user_id, uid)
         ]
 
     # Connect
@@ -268,6 +277,7 @@ class MockBackend:
         self._caller(access_token, user_id)
         if (
             other_id == user_id
+            or self._blocked(user_id, other_id)
             or not self._checked_in(event_id, user_id)
             or not self._checked_in(event_id, other_id)
         ):
@@ -290,7 +300,7 @@ class MockBackend:
         threads = {
             next(iter(pair - {user_id})): tid
             for pair, tid in self._connections.items()
-            if user_id in pair
+            if user_id in pair and not self._blocked(*pair)
         }
         tapped = frozenset(to for (frm, to) in self._taps if frm == user_id and to not in threads)
         return ConnectionStates(tapped=tapped, threads=threads)
@@ -300,6 +310,8 @@ class MockBackend:
     def _member_of(self, thread_id: str, user_id: str) -> dict[str, datetime]:
         members = self._thread_members.get(thread_id)
         if members is None or user_id not in members:
+            raise NotFound(thread_id)
+        if any(self._blocked(user_id, other) for other in members if other != user_id):
             raise NotFound(thread_id)
         return members
 
@@ -353,3 +365,25 @@ class MockBackend:
         self._caller(access_token, user_id)
         with self._lock:
             self._member_of(thread_id, user_id)[user_id] = datetime.now(UTC)
+
+    # Safety
+
+    def get_person(self, access_token: str, user_id: str, other_id: str) -> Attendee:
+        self._caller(access_token, user_id)
+        profile = self._profiles.get(other_id)
+        if profile is None or not self._can_see_profile(user_id, other_id):
+            raise NotFound(other_id)
+        return Attendee(other_id, profile.first_name, profile.photo_path)
+
+    def block(self, access_token: str, user_id: str, other_id: str) -> None:
+        self._caller(access_token, user_id)
+        if other_id != user_id:
+            with self._lock:
+                self._blocks.add((user_id, other_id))
+
+    def report(self, access_token, user_id, other_id, reason, group_id):
+        self._caller(access_token, user_id)
+        with self._lock:
+            self.reports.append(
+                {"reporter": user_id, "reported": other_id, "reason": reason, "group": group_id}
+            )

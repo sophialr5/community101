@@ -438,3 +438,36 @@ class SupabaseBackend:
         self._db(access_token).table("thread_members").update(
             {"last_read_at": datetime.now(UTC).isoformat()}, returning=ReturnMethod.minimal
         ).eq("thread_id", thread_id).eq("profile_id", user_id).execute()
+
+    # Safety
+
+    def get_person(self, access_token: str, user_id: str, other_id: str) -> Attendee:
+        rows = (
+            self._db(access_token)
+            .table("profiles")
+            .select("id, first_name, photo_path")
+            .eq("id", other_id)
+            .execute()
+            .data
+        )
+        if not rows:
+            raise NotFound(other_id)
+        return Attendee(rows[0]["id"], rows[0]["first_name"], rows[0]["photo_path"])
+
+    def block(self, access_token: str, user_id: str, other_id: str) -> None:
+        self._db(access_token).table("blocks").upsert(
+            {"blocker_id": user_id, "blocked_id": other_id},
+            ignore_duplicates=True,
+            returning=ReturnMethod.minimal,
+        ).execute()
+
+    def report(self, access_token, user_id, other_id, reason, group_id):
+        self._db(access_token).table("reports").insert(
+            {
+                "reporter_id": user_id,
+                "reported_id": other_id,
+                "reason": reason,
+                "group_id": group_id,
+            },
+            returning=ReturnMethod.minimal,
+        ).execute()

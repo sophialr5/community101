@@ -22,5 +22,6 @@
     {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
     <button type="submit">Send</button>
   </form>
-  <p class="muted small">New messages show up within 10 seconds.</p>
+  <p class="muted small">New messages show up within 10 seconds.
+    {% for person in thread.others %}<a href="/people/{{ person.profile_id }}/safety">Block or report {{ person.first_name }}</a>{% endfor %}</p>
 {% endblock %}

@@ -219,3 +219,14 @@ class Backend(Protocol):
         """Raises NotAllowed if you can't write here."""
 
     def mark_read(self, access_token: str, user_id: str, thread_id: str) -> None: ...
+
+    # Safety. Blocking hides both people from each other everywhere, at once.
+    def get_person(self, access_token: str, user_id: str, other_id: str) -> Attendee:
+        """Someone you can see (checked in together or connected). NotFound otherwise."""
+
+    def block(self, access_token: str, user_id: str, other_id: str) -> None: ...
+
+    def report(
+        self, access_token: str, user_id: str, other_id: str, reason: str, group_id: str | None
+    ) -> None:
+        """Saved for the team (and later emailed to the group's organizer)."""

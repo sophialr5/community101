@@ -230,3 +230,30 @@ def test_connect_and_chat(backend, person):
     with pytest.raises(NotAllowed):
         backend.send_message(sam_token, sam, thread_id, "hi")
     assert backend.messages(sam_token, sam, thread_id) == []
+
+
+def test_block_and_report(backend, person, database_url):
+    maya, maya_token = person("Maya")
+    jo, jo_token = person("Jo")
+    group = backend.create_group(maya_token, maya, "Safe Runners")
+    event = backend.start_event(maya_token, maya, group.id, "Run", datetime.now(UTC), None)
+    backend.check_in(maya_token, maya, event.qr_token)
+    backend.check_in(jo_token, jo, event.qr_token)
+
+    assert backend.get_person(maya_token, maya, jo).first_name == "Jo"
+    backend.report(maya_token, maya, jo, "Rude at the run", group.id)
+    backend.block(maya_token, maya, jo)
+    backend.block(maya_token, maya, jo)  # twice is harmless
+
+    with pytest.raises(NotFound):
+        backend.get_person(maya_token, maya, jo)
+    with pytest.raises(NotFound):
+        backend.get_person(jo_token, jo, maya)
+    assert [a.first_name for a in backend.attendees(jo_token, jo, event.id)] == ["Jo"]
+    with pytest.raises(NotAllowed):
+        backend.connect(jo_token, jo, event.id, maya)
+
+    with psycopg.connect(database_url) as conn:
+        assert conn.execute(
+            "select reason, group_id from public.reports where reporter_id = %s", (maya,)
+        ).fetchone() == ("Rude at the run", uuid.UUID(group.id))

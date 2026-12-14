@@ -16,6 +16,7 @@
             <button type="submit" class="pill">Connect</button>
           </form>
         {% endif %}
+        <a class="more" href="/people/{{ person.profile_id }}/safety?event={{ event.id }}" aria-label="Block or report {{ person.first_name }}">&middot;&middot;&middot;</a>
       {% endif %}
     </li>
   {% endfor %}
