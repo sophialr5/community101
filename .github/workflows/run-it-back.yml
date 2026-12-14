@@ -29,8 +29,13 @@ jobs:
           cache: pip
           cache-dependency-path: run-it-back/requirements-dev.txt
       - run: pip install -r requirements-dev.txt
+      - name: Download PostgREST (the API layer Supabase uses) for backend tests
+        run: |
+          curl -sSL -o /tmp/postgrest.tar.xz https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86-64.tar.xz
+          tar xJf /tmp/postgrest.tar.xz -C /tmp
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          POSTGREST_BIN: /tmp/postgrest

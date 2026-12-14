@@ -8,12 +8,14 @@ JavaScript frontend.
 from pathlib import Path
 
 from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import OptionalUser, apply_refreshed_cookies
-from app.routes import auth, profile
+from app.routes import auth, checkin, groups, profile
 from app.templating import templates
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -23,6 +25,8 @@ app.add_middleware(GZipMiddleware, minimum_size=500)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.include_router(auth.router)
 app.include_router(profile.router)
+app.include_router(groups.router)
+app.include_router(checkin.router)
 
 
 @app.middleware("http")
@@ -32,6 +36,13 @@ async def response_headers(request: Request, call_next):
     response.headers["X-Robots-Tag"] = "noindex, nofollow"
     apply_refreshed_cookies(request, response)
     return response
+
+
+@app.exception_handler(StarletteHTTPException)
+async def friendly_not_found(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404:
+        return templates.TemplateResponse(request, "not_found.html", status_code=404)
+    return await http_exception_handler(request, exc)
 
 
 @app.get("/health")

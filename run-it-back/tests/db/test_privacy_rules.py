@@ -211,3 +211,11 @@ def test_reports_are_private_to_the_reporter(db):
     )
     db.as_user(maya)
     assert db.rows("select * from public.reports") == []
+
+
+def test_create_group_returns_the_group_and_makes_you_organizer(db):
+    maya = db.make_person("Maya")
+    db.as_user(maya)
+    group_id, name = db.one("select id, name from public.create_group('Tuesday Track')")
+    assert name == "Tuesday Track"
+    assert db.rows("select group_id, role from public.group_members") == [(group_id, "organizer")]

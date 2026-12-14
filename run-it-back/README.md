@@ -55,10 +55,11 @@ app/
   config.py           settings from environment variables / .env
   auth.py             who is signed in: sign-in cookies and refresh
   backends/           where data lives: supabase.py (real) and mock.py (in memory)
-  routes/             pages grouped by feature (sign-in, profile)
+  routes/             pages grouped by feature (sign-in, profile, groups, check-in)
+  qr.py               QR codes as inline SVG
   supabase_client.py  Supabase clients (signed-out, per-user, and server-only)
   templates/          Jinja2 HTML pages
-  static/             CSS and other files served as-is
+  static/             CSS, and htmx in static/vendor (served locally, no CDN)
 supabase/migrations/   database schema and privacy rules (SQL)
 tests/                pytest tests (tests/db checks the privacy rules)
 ```
@@ -77,7 +78,9 @@ To apply the migrations to your Supabase project, either paste each file into th
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres pytest tests/db
 ```
 
-GitHub runs them on every pull request with a throwaway Postgres.
+`tests/db/test_supabase_backend_rest.py` also runs the app's Supabase code against that database through [PostgREST](https://github.com/PostgREST/postgrest/releases), the API layer Supabase itself uses. Download the binary and set `POSTGREST_BIN=/path/to/postgrest` to include it.
+
+GitHub runs all of these on every pull request with a throwaway Postgres and PostgREST.
 
 ## Sign-in setup (Supabase dashboard)
 

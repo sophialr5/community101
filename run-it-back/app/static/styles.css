@@ -71,3 +71,23 @@ button.link {
   background: #fff3cd;
 }
 .demo-code { padding: 0.75rem; background: #fff3cd; border-radius: 8px; color: var(--text); }
+
+h2 { margin-top: 2rem; font-size: 1.15rem; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+.success { padding: 0.5rem 0.75rem; background: #e3f4e1; border-radius: 8px; color: #1f5c1a; }
+.tag { margin-left: 0.5rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #f1f1f1; border-radius: 999px; color: var(--muted); }
+.list { list-style: none; padding: 0; }
+.list li { padding: 0.75rem 0; border-bottom: 1px solid #eee; }
+.people li { display: flex; align-items: center; gap: 0.75rem; }
+.avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: #fde3da; color: var(--accent); font-weight: 600;
+}
+.qr { margin: 1rem auto; max-width: 20rem; }
+.qr svg { width: 100%; height: auto; display: block; }
+input[type="date"], input[type="time"], input.copy {
+  width: 100%; padding: 0.75rem; font-size: 1rem; border: 1px solid #bdbdbd; border-radius: 8px;
+}

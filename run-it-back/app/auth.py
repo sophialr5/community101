@@ -109,6 +109,27 @@ def require_user(request: Request, user: OptionalUser) -> CurrentUser:
 SignedInUser = Annotated[CurrentUser, Depends(require_user)]
 
 
+class ProfileRequired(HTTPException):
+    def __init__(self, next_path: str):
+        super().__init__(
+            status_code=303, headers={"Location": f"/profile/new?next={quote(next_path)}"}
+        )
+
+
+def require_profile(request: Request, user: SignedInUser) -> CurrentUser:
+    """Use on pages that need a profile, such as check-in. Sends people without
+    one to the profile form, then back here."""
+    if get_backend().get_own_profile(user.access_token, user.id) is None:
+        next_path = request.url.path
+        if request.url.query:
+            next_path += f"?{request.url.query}"
+        raise ProfileRequired(next_path)
+    return user
+
+
+UserWithProfile = Annotated[CurrentUser, Depends(require_profile)]
+
+
 def safe_next(next_path: str | None, default: str = "/") -> str:
     """Only allow redirects to paths on this site, never to another domain."""
     if next_path and next_path.startswith("/") and not next_path.startswith("//"):

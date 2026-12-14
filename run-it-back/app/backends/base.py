@@ -2,11 +2,34 @@
 here, then writing it once for Supabase and once for the mock."""
 
 from dataclasses import dataclass
-from typing import Protocol
+from datetime import datetime, timedelta
+from typing import Literal, Protocol
+
+# The QR code works from 30 minutes before the start to 3 hours after,
+# so nobody checks in from home. The database enforces the same window.
+CHECK_IN_OPENS_BEFORE = timedelta(minutes=30)
+CHECK_IN_CLOSES_AFTER = timedelta(hours=3)
 
 
 class AuthError(Exception):
     """Sign-in failed: a wrong code, an expired link, a bad token."""
+
+
+class NotFound(Exception):
+    """It doesn't exist, or the caller isn't allowed to know it exists."""
+
+
+class NotAllowed(Exception):
+    """The caller can see it but can't do this to it."""
+
+
+CheckInProblem = Literal["invalid_code", "outside_window", "profile_required"]
+
+
+class CheckInError(Exception):
+    def __init__(self, problem: CheckInProblem):
+        super().__init__(problem)
+        self.problem = problem
 
 
 @dataclass(frozen=True)
@@ -32,6 +55,36 @@ class Profile:
     first_name: str
 
 
+@dataclass(frozen=True)
+class Group:
+    id: str
+    name: str
+    invite_slug: str
+    my_role: str | None  # "organizer", "member", or None if not a member
+
+
+@dataclass(frozen=True)
+class Event:
+    id: str
+    group_id: str
+    title: str
+    starts_at: datetime  # timezone-aware
+    location_text: str | None
+    qr_token: str
+
+    def check_in_open(self, now: datetime) -> bool:
+        return (
+            self.starts_at - CHECK_IN_OPENS_BEFORE <= now <= self.starts_at + CHECK_IN_CLOSES_AFTER
+        )
+
+
+@dataclass(frozen=True)
+class Attendee:
+    profile_id: str
+    first_name: str
+    photo_path: str | None
+
+
 class Backend(Protocol):
     is_demo: bool
     supports_google: bool
@@ -55,3 +108,38 @@ class Backend(Protocol):
     def get_own_profile(self, access_token: str, user_id: str) -> Profile | None: ...
 
     def save_own_profile(self, access_token: str, user_id: str, first_name: str) -> None: ...
+
+    # Groups. Members only: there is no directory and no way to list others' groups.
+    def create_group(self, access_token: str, user_id: str, name: str) -> Group: ...
+
+    def my_groups(self, access_token: str, user_id: str) -> list[Group]: ...
+
+    def get_group(self, access_token: str, user_id: str, group_id: str) -> Group:
+        """Raises NotFound unless the caller is a member."""
+
+    def join_group(self, access_token: str, user_id: str, invite_slug: str) -> Group:
+        """Raises NotFound for an unknown invite link."""
+
+    # Events and check-in
+    def start_event(
+        self,
+        access_token: str,
+        user_id: str,
+        group_id: str,
+        title: str,
+        starts_at: datetime,
+        location_text: str | None,
+    ) -> Event:
+        """Members only (NotAllowed otherwise). Same group and start time = same event."""
+
+    def group_events(self, access_token: str, user_id: str, group_id: str) -> list[Event]:
+        """Events from the last day onward, soonest first."""
+
+    def get_event(self, access_token: str, user_id: str, event_id: str) -> Event:
+        """Raises NotFound unless the caller is a member of the event's group."""
+
+    def check_in(self, access_token: str, user_id: str, qr_token: str) -> Event:
+        """Joins the group and checks in. Raises CheckInError."""
+
+    def attendees(self, access_token: str, user_id: str, event_id: str) -> list[Attendee]:
+        """Only for people checked in to the event (NotAllowed otherwise), oldest first."""

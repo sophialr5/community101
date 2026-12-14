@@ -13,10 +13,33 @@ keys are set and the mock otherwise.
 
 from functools import lru_cache
 
-from app.backends.base import AuthError, Backend, Profile, Session
+from app.backends.base import (
+    Attendee,
+    AuthError,
+    Backend,
+    CheckInError,
+    Event,
+    Group,
+    NotAllowed,
+    NotFound,
+    Profile,
+    Session,
+)
 from app.config import get_settings
 
-__all__ = ["AuthError", "Backend", "Profile", "Session", "get_backend"]
+__all__ = [
+    "Attendee",
+    "AuthError",
+    "Backend",
+    "CheckInError",
+    "Event",
+    "Group",
+    "NotAllowed",
+    "NotFound",
+    "Profile",
+    "Session",
+    "get_backend",
+]
 
 
 @lru_cache

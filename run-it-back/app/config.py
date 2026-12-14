@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     app_name: str = "Run It Back"
     app_base_url: str = "http://localhost:8000"
+    # Times people type and see are in the club's time zone (NYC for the pilot).
+    app_timezone: str = "America/New_York"
 
     # Empty until a Supabase project exists, so the app and tests still start without one.
     supabase_url: str = ""

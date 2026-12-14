@@ -4,13 +4,26 @@ Access tokens are checked against Supabase's public signing keys, which are
 fetched once and cached, so a normal request costs no extra call to Supabase.
 """
 
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
 import jwt
+from postgrest.exceptions import APIError
 from supabase_auth import SyncMemoryStorage
 
 from app import supabase_client
-from app.backends.base import AuthError, Claims, Profile, Session
+from app.backends.base import (
+    Attendee,
+    AuthError,
+    CheckInError,
+    Claims,
+    Event,
+    Group,
+    NotAllowed,
+    NotFound,
+    Profile,
+    Session,
+)
 from app.config import get_settings
 
 
@@ -25,6 +38,25 @@ def _session(result) -> Session:
         user_id=s.user.id,
         email=s.user.email,
     )
+
+
+EVENT_COLUMNS = "id, group_id, title, starts_at, location_text, qr_token"
+
+
+def _event(row: dict) -> Event:
+    return Event(
+        id=row["id"],
+        group_id=row["group_id"],
+        title=row["title"],
+        starts_at=datetime.fromisoformat(row["starts_at"]),
+        location_text=row.get("location_text"),
+        qr_token=row["qr_token"],
+    )
+
+
+def _db_error(error: APIError) -> str:
+    """The short code our database functions raise, such as 'outside_window'."""
+    return (error.message or "").strip()
 
 
 @lru_cache
@@ -121,3 +153,145 @@ class SupabaseBackend:
         supabase_client.user_client(access_token).table("profiles").upsert(
             {"id": user_id, "first_name": first_name, "is_18_plus": True}
         ).execute()
+
+    # Groups. Row-level security hides groups the caller isn't in, so "not
+    # found" and "not yours" look the same, which is what we want.
+
+    def _db(self, access_token: str):
+        return supabase_client.user_client(access_token)
+
+    def _my_role(self, access_token: str, user_id: str, group_id: str) -> str | None:
+        rows = (
+            self._db(access_token)
+            .table("group_members")
+            .select("role")
+            .eq("group_id", group_id)
+            .eq("profile_id", user_id)
+            .execute()
+            .data
+        )
+        return rows[0]["role"] if rows else None
+
+    def create_group(self, access_token: str, user_id: str, name: str) -> Group:
+        row = self._db(access_token).rpc("create_group", {"p_name": name}).execute().data
+        return Group(row["id"], row["name"], row["invite_slug"], "organizer")
+
+    def my_groups(self, access_token: str, user_id: str) -> list[Group]:
+        rows = (
+            self._db(access_token)
+            .table("group_members")
+            .select("role, groups(id, name, invite_slug, created_at)")
+            .eq("profile_id", user_id)
+            .execute()
+            .data
+        )
+        groups = [
+            Group(r["groups"]["id"], r["groups"]["name"], r["groups"]["invite_slug"], r["role"])
+            for r in rows
+        ]
+        return sorted(groups, key=lambda g: g.name)
+
+    def get_group(self, access_token: str, user_id: str, group_id: str) -> Group:
+        rows = (
+            self._db(access_token)
+            .table("groups")
+            .select("id, name, invite_slug")
+            .eq("id", group_id)
+            .execute()
+            .data
+        )
+        if not rows:
+            raise NotFound(group_id)
+        role = self._my_role(access_token, user_id, group_id)
+        return Group(rows[0]["id"], rows[0]["name"], rows[0]["invite_slug"], role)
+
+    def join_group(self, access_token: str, user_id: str, invite_slug: str) -> Group:
+        try:
+            group_id = (
+                self._db(access_token).rpc("join_group", {"p_invite_slug": invite_slug}).execute()
+            ).data
+        except APIError as error:
+            raise NotFound(invite_slug) from error
+        return self.get_group(access_token, user_id, group_id)
+
+    # Events and check-in
+
+    def start_event(self, access_token, user_id, group_id, title, starts_at, location_text):
+        try:
+            row = (
+                self._db(access_token)
+                .rpc(
+                    "start_event",
+                    {
+                        "p_group_id": group_id,
+                        "p_title": title,
+                        "p_starts_at": starts_at.isoformat(),
+                        "p_location_text": location_text,
+                    },
+                )
+                .execute()
+                .data
+            )
+        except APIError as error:
+            raise NotAllowed(group_id) from error
+        return _event(row)
+
+    def group_events(self, access_token: str, user_id: str, group_id: str) -> list[Event]:
+        since = datetime.now(UTC) - timedelta(days=1)
+        rows = (
+            self._db(access_token)
+            .table("events")
+            .select(EVENT_COLUMNS)
+            .eq("group_id", group_id)
+            .gte("starts_at", since.isoformat())
+            .order("starts_at")
+            .execute()
+            .data
+        )
+        return [_event(r) for r in rows]
+
+    def get_event(self, access_token: str, user_id: str, event_id: str) -> Event:
+        rows = (
+            self._db(access_token)
+            .table("events")
+            .select(EVENT_COLUMNS)
+            .eq("id", event_id)
+            .execute()
+            .data
+        )
+        if not rows:
+            raise NotFound(event_id)
+        return _event(rows[0])
+
+    def check_in(self, access_token: str, user_id: str, qr_token: str) -> Event:
+        db = self._db(access_token)
+        try:
+            # One database call checks the window, joins the group and checks in.
+            db.rpc("check_in", {"p_qr_token": qr_token}).execute()
+        except APIError as error:
+            problem = _db_error(error)
+            if problem in ("invalid_code", "outside_window", "profile_required"):
+                raise CheckInError(problem) from error
+            raise
+        rows = db.table("events").select(EVENT_COLUMNS).eq("qr_token", qr_token).execute().data
+        return _event(rows[0])
+
+    def attendees(self, access_token: str, user_id: str, event_id: str) -> list[Attendee]:
+        rows = (
+            self._db(access_token)
+            .table("check_ins")
+            .select("profile_id, checked_in_at, profiles(first_name, photo_path)")
+            .eq("event_id", event_id)
+            .order("checked_in_at")
+            .execute()
+            .data
+        )
+        # Row-level security returns only the caller's own row to someone who
+        # isn't checked in; treat that as not allowed, like the mock does.
+        if not any(r["profile_id"] == user_id for r in rows):
+            raise NotAllowed(event_id)
+        return [
+            Attendee(r["profile_id"], r["profiles"]["first_name"], r["profiles"]["photo_path"])
+            for r in rows
+            if r.get("profiles")
+        ]

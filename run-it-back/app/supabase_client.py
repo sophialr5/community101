@@ -10,9 +10,14 @@ Three kinds, matching the privacy rules in the architecture doc:
   hand its results to a page without checking who is asking.
 
 Each request gets fresh clients, so one person's session can never leak into
-another person's request.
+another person's request. They share one pool of HTTP connections, which keeps
+repeat calls to Supabase fast and closes sockets properly. Tokens are sent as
+per-request headers, never stored on the shared pool.
 """
 
+from functools import lru_cache
+
+import httpx
 from supabase import Client, ClientOptions, create_client
 from supabase_auth import SyncMemoryStorage
 
@@ -23,12 +28,24 @@ class SupabaseNotConfigured(RuntimeError):
     pass
 
 
+@lru_cache
+def _http_pool() -> httpx.Client:
+    # No cookie jar: nothing from one person's response may ride along on another's.
+    return httpx.Client(timeout=10, cookies=_NoCookies())
+
+
+class _NoCookies(httpx.Cookies):
+    def extract_cookies(self, response: httpx.Response) -> None:
+        pass
+
+
 def _options(storage: SyncMemoryStorage | None = None) -> ClientOptions:
     return ClientOptions(
         auto_refresh_token=False,
         persist_session=False,
         flow_type="pkce",
         storage=storage or SyncMemoryStorage(),
+        httpx_client=_http_pool(),
     )
 
 
