@@ -13,3 +13,7 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+# supabase/ holds SQL migrations, not Python; the supabase import is the library.
+known-third-party = ["supabase"]
