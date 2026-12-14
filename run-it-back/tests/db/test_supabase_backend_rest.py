@@ -25,10 +25,11 @@ from app.backends import CheckInError, NotAllowed, NotFound
 from app.backends.supabase import SupabaseBackend
 
 JWT_SECRET = "test-secret-that-is-at-least-32-characters-long"
+AUTHENTICATOR_PASSWORD = "authenticator-test-only"
 
 
 @pytest.fixture(scope="module")
-def rest_url(database_url):
+def rest_url(database_url, tmp_path_factory):
     binary = os.environ.get("POSTGREST_BIN")
     if not binary:
         pytest.skip("POSTGREST_BIN is not set")
@@ -38,13 +39,17 @@ def rest_url(database_url):
             "do $$ begin if not exists (select from pg_roles where rolname = 'authenticator')"
             " then create role authenticator login noinherit; end if; end $$"
         )
+        # CI's Postgres checks passwords over TCP, so the role needs one.
+        conn.execute(f"alter role authenticator password '{AUTHENTICATOR_PASSWORD}'")
         conn.execute("grant anon, authenticated to authenticator")
 
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
 
-    db_uri = psycopg.conninfo.make_conninfo(database_url, user="authenticator")
+    db_uri = psycopg.conninfo.make_conninfo(
+        database_url, user="authenticator", password=AUTHENTICATOR_PASSWORD
+    )
     env = {
         **os.environ,
         "PGRST_DB_URI": db_uri,
@@ -54,9 +59,9 @@ def rest_url(database_url):
         "PGRST_SERVER_PORT": str(port),
         "PGRST_SERVER_HOST": "127.0.0.1",
     }
-    process = subprocess.Popen(
-        [binary], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-    )
+    log_path = tmp_path_factory.mktemp("postgrest") / "postgrest.log"
+    log = log_path.open("w")
+    process = subprocess.Popen([binary], env=env, stdout=log, stderr=subprocess.STDOUT)
     url = f"http://127.0.0.1:{port}"
     for _ in range(100):
         try:
@@ -67,11 +72,14 @@ def rest_url(database_url):
         time.sleep(0.1)
     else:
         process.kill()
-        pytest.fail("PostgREST did not start")
+        process.wait(timeout=5)
+        log.close()
+        pytest.fail(f"PostgREST did not start:\n{log_path.read_text()[-2000:]}")
 
     yield url
     process.terminate()
     process.wait(timeout=5)
+    log.close()
 
 
 @pytest.fixture
