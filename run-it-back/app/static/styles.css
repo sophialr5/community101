@@ -61,3 +61,13 @@ button.link {
 
 .divider { text-align: center; margin: 1.5rem 0 0; }
 .error { color: #b3261e; }
+
+.demo-banner {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  text-align: center;
+  color: #5c4400;
+  background: #fff3cd;
+}
+.demo-code { padding: 0.75rem; background: #fff3cd; border-radius: 8px; color: var(--text); }

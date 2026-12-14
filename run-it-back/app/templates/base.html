@@ -10,6 +10,9 @@
   <script src="https://unpkg.com/htmx.org@2.0.4" defer></script>
 </head>
 <body>
+  {% if demo_mode() %}
+    <p class="demo-banner">Demo mode: nothing is emailed, and data resets when the server restarts.</p>
+  {% endif %}
   <main class="container">
     {% block content %}{% endblock %}
   </main>

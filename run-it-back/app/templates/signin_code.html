@@ -1,8 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Enter your code · {{ app_name }}{% endblock %}
 {% block content %}
-  <h1>Check your email</h1>
-  <p>We sent a 6-digit code to <strong>{{ email }}</strong>.</p>
+  <h1>{% if demo_code %}Enter your code{% else %}Check your email{% endif %}</h1>
+  {% if demo_code %}
+    <p class="demo-code">Demo mode: your code is <strong>{{ demo_code }}</strong></p>
+  {% else %}
+    <p>We sent a 6-digit code to <strong>{{ email }}</strong>.</p>
+  {% endif %}
 
   <form method="post" action="/signin/verify">
     <input type="hidden" name="email" value="{{ email }}">

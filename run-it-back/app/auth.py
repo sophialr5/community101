@@ -1,27 +1,22 @@
 """Who is signed in.
 
-Supabase Auth issues two tokens at sign-in:
+Sign-in gives two tokens:
 
-- an access token (a short-lived JWT) that proves who you are on each request, and
+- an access token (short-lived) that proves who you are on each request, and
 - a refresh token that gets a new access token when the old one expires.
 
 Both live in HTTP-only cookies, so page scripts can't read them. The refresh
 cookie lasts 60 days, which makes a returning runner's QR scan a single tap.
-
-Access tokens are checked here against Supabase's public signing keys, which are
-fetched once and cached, so a normal request costs no extra call to Supabase.
+The backend (Supabase or the mock) decides whether a token is valid.
 """
 
 from dataclasses import dataclass
-from functools import lru_cache
 from typing import Annotated
 from urllib.parse import quote
 
-import jwt
 from fastapi import Depends, HTTPException, Request, Response
-from supabase_auth.types import Session
 
-from app import supabase_client
+from app.backends import AuthError, Session, get_backend
 from app.config import get_settings
 
 ACCESS_COOKIE = "rib_access"
@@ -34,32 +29,6 @@ class CurrentUser:
     id: str
     email: str | None
     access_token: str
-
-
-@lru_cache
-def _jwks_client() -> jwt.PyJWKClient:
-    url = f"{get_settings().supabase_url}/auth/v1/.well-known/jwks.json"
-    return jwt.PyJWKClient(url, cache_keys=True, lifespan=3600)
-
-
-def verify_access_token(token: str) -> dict | None:
-    """Return the token's claims if it is valid and unexpired, else None."""
-    try:
-        header = jwt.get_unverified_header(token)
-        if header.get("alg") == "HS256":
-            # Older projects sign with a shared secret we don't hold, so ask Supabase.
-            user = supabase_client.auth_client().auth.get_user(token)
-            if not user or not user.user:
-                return None
-            claims = jwt.decode(token, options={"verify_signature": False})
-        else:
-            key = _jwks_client().get_signing_key_from_jwt(token)
-            claims = jwt.decode(
-                token, key.key, algorithms=[header["alg"]], audience="authenticated"
-            )
-    except Exception:
-        return None
-    return claims if claims.get("sub") else None
 
 
 def set_session_cookies(response: Response, session: Session) -> None:
@@ -87,34 +56,28 @@ def clear_session_cookies(response: Response) -> None:
     response.delete_cookie(REFRESH_COOKIE)
 
 
-def _user_from_claims(claims: dict, token: str) -> CurrentUser:
-    return CurrentUser(id=claims["sub"], email=claims.get("email"), access_token=token)
-
-
 def optional_user(request: Request) -> CurrentUser | None:
     """The signed-in person, or None. Quietly refreshes an expired access token.
 
     New cookies from a refresh are written by apply_refreshed_cookies(), which
     runs as middleware, because pages return their own Response objects.
     """
+    backend = get_backend()
     token = request.cookies.get(ACCESS_COOKIE)
-    if token and (claims := verify_access_token(token)):
-        return _user_from_claims(claims, token)
+    if token and (claims := backend.verify_access_token(token)):
+        return CurrentUser(claims.user_id, claims.email, token)
 
     refresh_token = request.cookies.get(REFRESH_COOKIE)
     if not refresh_token:
         return None
     try:
-        result = supabase_client.auth_client().auth.refresh_session(refresh_token)
-    except Exception:
+        session = backend.refresh(refresh_token)
+    except AuthError:
         request.state.clear_session = True
         return None
-    if not result.session:
-        return None
 
-    request.state.refreshed_session = result.session
-    claims = verify_access_token(result.session.access_token)
-    return _user_from_claims(claims, result.session.access_token) if claims else None
+    request.state.refreshed_session = session
+    return CurrentUser(session.user_id, session.email, session.access_token)
 
 
 def apply_refreshed_cookies(request: Request, response: Response) -> None:
@@ -125,12 +88,12 @@ def apply_refreshed_cookies(request: Request, response: Response) -> None:
         clear_session_cookies(response)
 
 
+OptionalUser = Annotated[CurrentUser | None, Depends(optional_user)]
+
+
 class SignInRequired(HTTPException):
     def __init__(self, next_path: str):
         super().__init__(status_code=303, headers={"Location": f"/signin?next={quote(next_path)}"})
-
-
-OptionalUser = Annotated[CurrentUser | None, Depends(optional_user)]
 
 
 def require_user(request: Request, user: OptionalUser) -> CurrentUser:

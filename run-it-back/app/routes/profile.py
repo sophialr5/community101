@@ -6,8 +6,8 @@ from typing import Annotated
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from app import supabase_client
 from app.auth import SignedInUser, safe_next
+from app.backends import get_backend
 from app.templating import templates
 
 router = APIRouter()
@@ -25,7 +25,10 @@ def new_profile(
     user: SignedInUser,
     next: str = "/",
 ):
-    return _form(request, safe_next(next))
+    next_path = safe_next(next)
+    if get_backend().get_own_profile(user.access_token, user.id):
+        return RedirectResponse(next_path, status_code=303)
+    return _form(request, next_path)
 
 
 @router.post("/profile/new")
@@ -47,7 +50,5 @@ def create_profile(
     if errors:
         return _form(request, next_path, 400, first_name=first_name, errors=errors)
 
-    supabase_client.user_client(user.access_token).table("profiles").upsert(
-        {"id": user.id, "first_name": first_name, "is_18_plus": True}
-    ).execute()
+    get_backend().save_own_profile(user.access_token, user.id, first_name)
     return RedirectResponse(next_path, status_code=303)

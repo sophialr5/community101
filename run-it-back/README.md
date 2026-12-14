@@ -22,11 +22,18 @@ You need Python 3.12 or newer. In VS Code, open the `run-it-back` folder (File >
 python3 -m venv .venv
 source .venv/bin/activate        # on Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env             # then fill in the Supabase keys when you have them
 uvicorn app.main:app --reload
 ```
 
 Open http://localhost:8000. The `--reload` flag restarts the server whenever you save a file.
+
+### Demo mode (no Supabase needed)
+
+Until a Supabase project is set up, the app runs on a **mock database** that lives in memory. A yellow banner says so on every page. Sign-in codes appear on screen instead of by email, Google sign-in is hidden, and everything resets when the server restarts.
+
+To switch to Supabase later, copy `.env.example` to `.env` and fill in the Supabase keys. The app notices and uses Supabase from the next restart. `DATA_BACKEND=mock` in `.env` forces demo mode even with keys set.
+
+The mock is for clicking around. The privacy rules (who can see whom) are enforced by the real database and tested in `tests/db`, so they aren't copied into the mock.
 
 VS Code will suggest the Python and Ruff extensions the first time you open the folder. Install them, and when it asks which Python to use, pick the one in `.venv`.
 
@@ -46,7 +53,8 @@ The same three checks run on GitHub for every pull request that touches this fol
 app/
   main.py             FastAPI app and routes
   config.py           settings from environment variables / .env
-  auth.py             who is signed in: token checks and sign-in cookies
+  auth.py             who is signed in: sign-in cookies and refresh
+  backends/           where data lives: supabase.py (real) and mock.py (in memory)
   routes/             pages grouped by feature (sign-in, profile)
   supabase_client.py  Supabase clients (signed-out, per-user, and server-only)
   templates/          Jinja2 HTML pages
