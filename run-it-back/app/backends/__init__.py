@@ -22,6 +22,7 @@ from app.backends.base import (
     Group,
     NotAllowed,
     NotFound,
+    Photo,
     Profile,
     Session,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "Group",
     "NotAllowed",
     "NotFound",
+    "Photo",
     "Profile",
     "Session",
     "get_backend",

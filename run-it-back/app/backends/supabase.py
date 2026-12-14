@@ -4,6 +4,7 @@ Access tokens are checked against Supabase's public signing keys, which are
 fetched once and cached, so a normal request costs no extra call to Supabase.
 """
 
+import uuid
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 
@@ -21,6 +22,7 @@ from app.backends.base import (
     Group,
     NotAllowed,
     NotFound,
+    Photo,
     Profile,
     Session,
 )
@@ -52,6 +54,12 @@ def _event(row: dict) -> Event:
         location_text=row.get("location_text"),
         qr_token=row["qr_token"],
     )
+
+
+PHOTO_BUCKET = "profile-photos"
+# A signed photo link works for an hour. The app tells browsers to reuse the
+# redirect to it for a little less, so a photo loads once per hour at most.
+PHOTO_LINK_SECONDS = 3600
 
 
 def _db_error(error: APIError) -> str:
@@ -142,7 +150,7 @@ class SupabaseBackend:
         rows = (
             supabase_client.user_client(access_token)
             .table("profiles")
-            .select("id, first_name")
+            .select("id, first_name, photo_path")
             .eq("id", user_id)
             .execute()
             .data
@@ -153,6 +161,44 @@ class SupabaseBackend:
         supabase_client.user_client(access_token).table("profiles").upsert(
             {"id": user_id, "first_name": first_name, "is_18_plus": True}
         ).execute()
+
+    # Photos. Storage has its own privacy rules (see the photos migration):
+    # you write only inside your own folder, and read only photos of people
+    # you could see the profile of.
+
+    def set_own_photo(self, access_token: str, user_id: str, jpeg: bytes) -> str:
+        client = supabase_client.user_client(access_token)
+        bucket = client.storage.from_(PHOTO_BUCKET)
+        old = self.get_own_profile(access_token, user_id)
+        # A new name each time, so browsers never show a cached old photo.
+        path = f"{user_id}/{uuid.uuid4()}.jpg"
+        bucket.upload(path, jpeg, {"content-type": "image/jpeg"})
+        client.table("profiles").update({"photo_path": path}).eq("id", user_id).execute()
+        if old and old.photo_path:
+            try:
+                bucket.remove([old.photo_path])
+            except Exception:
+                pass  # a leftover file is harmless; the nightly cleanup can catch it
+        return path
+
+    def remove_own_photo(self, access_token: str, user_id: str) -> None:
+        client = supabase_client.user_client(access_token)
+        old = self.get_own_profile(access_token, user_id)
+        if not old or not old.photo_path:
+            return
+        client.table("profiles").update({"photo_path": None}).eq("id", user_id).execute()
+        client.storage.from_(PHOTO_BUCKET).remove([old.photo_path])
+
+    def get_photo(self, access_token: str, user_id: str, photo_path: str) -> Photo:
+        bucket = supabase_client.user_client(access_token).storage.from_(PHOTO_BUCKET)
+        try:
+            signed = bucket.create_signed_url(photo_path, PHOTO_LINK_SECONDS)
+        except Exception as error:
+            raise NotFound(photo_path) from error
+        url = signed.get("signedURL") or signed.get("signedUrl")
+        if not url:
+            raise NotFound(photo_path)
+        return Photo(url=url)
 
     # Groups. Row-level security hides groups the caller isn't in, so "not
     # found" and "not yours" look the same, which is what we want.

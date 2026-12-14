@@ -53,6 +53,15 @@ class Claims:
 class Profile:
     id: str
     first_name: str
+    photo_path: str | None = None  # "<profile id>/<random name>.jpg" in storage
+
+
+@dataclass(frozen=True)
+class Photo:
+    """Where the browser gets a photo: a short-lived link, or the bytes themselves."""
+
+    url: str | None = None
+    data: bytes | None = None
 
 
 @dataclass(frozen=True)
@@ -108,6 +117,16 @@ class Backend(Protocol):
     def get_own_profile(self, access_token: str, user_id: str) -> Profile | None: ...
 
     def save_own_profile(self, access_token: str, user_id: str, first_name: str) -> None: ...
+
+    # Photos. The JPEG is already cleaned up by app.photos.prepare_photo.
+    def set_own_photo(self, access_token: str, user_id: str, jpeg: bytes) -> str:
+        """Stores a new photo, replaces the old one, and returns the new photo_path."""
+
+    def remove_own_photo(self, access_token: str, user_id: str) -> None: ...
+
+    def get_photo(self, access_token: str, user_id: str, photo_path: str) -> Photo:
+        """Only your own photo, or the photo of someone you were checked in with.
+        Raises NotFound otherwise, the same as for a photo that doesn't exist."""
 
     # Groups. Members only: there is no directory and no way to list others' groups.
     def create_group(self, access_token: str, user_id: str, name: str) -> Group: ...

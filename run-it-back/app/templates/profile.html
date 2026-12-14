@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Your profile · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/">&larr; Home</a></p>
+  <h1>Your profile</h1>
+  <p class="muted">Only people checked in to the same event as you can see this.</p>
+
+  {% if saved == "photo" %}<p class="success">Photo updated.</p>
+  {% elif saved == "photo_removed" %}<p class="success">Photo removed.</p>
+  {% elif saved == "name" %}<p class="success">Name saved.</p>{% endif %}
+
+  <h2>Photo</h2>
+  <div class="profile-photo">
+    {% with photo_path=profile.photo_path, first_name=profile.first_name, size=120 %}
+      {% include "_avatar.html" %}
+    {% endwith %}
+  </div>
+  <form method="post" action="/profile/photo" enctype="multipart/form-data">
+    <label for="photo">{% if profile.photo_path %}Change photo{% else %}Add a photo{% endif %}</label>
+    <input id="photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" required>
+    <p class="muted small">We crop it to a square and remove hidden details such as where it was taken.</p>
+    {% if photo_error %}<p class="error" role="alert">{{ photo_error }}</p>{% endif %}
+    <button type="submit">Upload photo</button>
+  </form>
+  {% if profile.photo_path %}
+    <form method="post" action="/profile/photo/remove">
+      <button type="submit" class="link">Remove photo</button>
+    </form>
+  {% endif %}
+
+  <h2>Name</h2>
+  <form method="post" action="/profile">
+    <label for="first_name">First name</label>
+    <input id="first_name" name="first_name" autocomplete="given-name" maxlength="50"
+           value="{{ profile.first_name }}" required>
+    {% if name_error %}<p class="error" role="alert">{{ name_error }}</p>{% endif %}
+    <button type="submit">Save name</button>
+  </form>
+{% endblock %}

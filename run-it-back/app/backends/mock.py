@@ -22,6 +22,7 @@ from app.backends.base import (
     Group,
     NotAllowed,
     NotFound,
+    Photo,
     Profile,
     Session,
 )
@@ -45,6 +46,7 @@ class MockBackend:
         self._members: dict[tuple[str, str], str] = {}  # (group id, user id) -> role
         self._events: dict[str, Event] = {}
         self._check_ins: dict[tuple[str, str], datetime] = {}  # (event id, user id) -> time
+        self._photos: dict[str, bytes] = {}  # photo path -> JPEG
 
     # Sign-in
 
@@ -112,7 +114,44 @@ class MockBackend:
     def save_own_profile(self, access_token: str, user_id: str, first_name: str) -> None:
         self._caller(access_token, user_id)
         with self._lock:
-            self._profiles[user_id] = Profile(id=user_id, first_name=first_name)
+            old = self._profiles.get(user_id)
+            photo_path = old.photo_path if old else None
+            self._profiles[user_id] = Profile(user_id, first_name, photo_path)
+
+    # Photos
+
+    def set_own_photo(self, access_token: str, user_id: str, jpeg: bytes) -> str:
+        self._caller(access_token, user_id)
+        path = f"{user_id}/{uuid.uuid4()}.jpg"
+        with self._lock:
+            profile = self._profiles[user_id]
+            if profile.photo_path:
+                self._photos.pop(profile.photo_path, None)
+            self._photos[path] = jpeg
+            self._profiles[user_id] = replace(profile, photo_path=path)
+        return path
+
+    def remove_own_photo(self, access_token: str, user_id: str) -> None:
+        self._caller(access_token, user_id)
+        with self._lock:
+            profile = self._profiles.get(user_id)
+            if profile and profile.photo_path:
+                self._photos.pop(profile.photo_path, None)
+                self._profiles[user_id] = replace(profile, photo_path=None)
+
+    def _can_see_profile(self, viewer_id: str, profile_id: str) -> bool:
+        if viewer_id == profile_id:
+            return True
+        mine = {eid for (eid, uid) in self._check_ins if uid == viewer_id}
+        return any(eid in mine for (eid, uid) in self._check_ins if uid == profile_id)
+
+    def get_photo(self, access_token: str, user_id: str, photo_path: str) -> Photo:
+        self._caller(access_token, user_id)
+        owner = photo_path.split("/", 1)[0]
+        data = self._photos.get(photo_path)
+        if data is None or not self._can_see_profile(user_id, owner):
+            raise NotFound(photo_path)
+        return Photo(data=data)
 
     # Groups
 
@@ -207,7 +246,7 @@ class MockBackend:
             ((at, uid) for (eid, uid), at in self._check_ins.items() if eid == event_id),
         )
         return [
-            Attendee(uid, self._profiles[uid].first_name, None)
+            Attendee(uid, self._profiles[uid].first_name, self._profiles[uid].photo_path)
             for _, uid in here
             if uid in self._profiles
         ]

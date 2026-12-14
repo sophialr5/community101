@@ -1,13 +1,16 @@
-"""Creating a profile. At the run, only a first name and the 18+ box are asked
-for; bio line, interests, Instagram and photo can come later from settings."""
+"""Creating and editing a profile. At the run, only a first name and the 18+
+box are asked for. A photo can be added afterwards from the profile page.
+More fields (bio line, interests, Instagram) come in the MMP."""
 
+import re
 from typing import Annotated
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from app.auth import SignedInUser, safe_next
-from app.backends import get_backend
+from app.auth import SignedInUser, UserWithProfile, safe_next
+from app.backends import NotFound, get_backend
+from app.photos import MAX_UPLOAD_BYTES, PhotoError, prepare_photo
 from app.templating import templates
 
 router = APIRouter()
@@ -52,3 +55,80 @@ def create_profile(
 
     get_backend().save_own_profile(user.access_token, user.id, first_name)
     return RedirectResponse(next_path, status_code=303)
+
+
+def _profile_page(request: Request, user, status_code: int = 200, **context):
+    profile = get_backend().get_own_profile(user.access_token, user.id)
+    return templates.TemplateResponse(
+        request, "profile.html", {"profile": profile, **context}, status_code=status_code
+    )
+
+
+@router.get("/profile", response_class=HTMLResponse)
+def edit_profile(request: Request, user: UserWithProfile, saved: str | None = None):
+    return _profile_page(request, user, saved=saved)
+
+
+@router.post("/profile")
+def save_profile(
+    request: Request,
+    user: UserWithProfile,
+    first_name: Annotated[str, Form()],
+):
+    first_name = first_name.strip()
+    if not 1 <= len(first_name) <= 50:
+        return _profile_page(
+            request, user, 400, name_error="Add your first name (up to 50 characters)."
+        )
+    get_backend().save_own_profile(user.access_token, user.id, first_name)
+    return RedirectResponse("/profile?saved=name", status_code=303)
+
+
+@router.post("/profile/photo")
+async def upload_photo(
+    request: Request, user: UserWithProfile, photo: Annotated[UploadFile, File()]
+):
+    # Read one byte past the limit, so a huge file is refused without reading it all.
+    data = await photo.read(MAX_UPLOAD_BYTES + 1)
+    try:
+        jpeg = prepare_photo(data)
+    except PhotoError as error:
+        return _profile_page(request, user, 400, photo_error=str(error))
+    get_backend().set_own_photo(user.access_token, user.id, jpeg)
+    return RedirectResponse("/profile?saved=photo", status_code=303)
+
+
+@router.post("/profile/photo/remove")
+def remove_photo(user: UserWithProfile):
+    get_backend().remove_own_photo(user.access_token, user.id)
+    return RedirectResponse("/profile?saved=photo_removed", status_code=303)
+
+
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+PHOTO_NAME = re.compile(rf"^{UUID}\.jpg$")
+OWNER_ID = re.compile(rf"^{UUID}$")
+
+
+@router.get("/photos/{owner_id}/{name}")
+def photo(owner_id: str, name: str, user: SignedInUser):
+    """A profile photo, for anyone allowed to see that profile.
+
+    Each upload gets a new name, so a given address always shows the same
+    picture and browsers may keep it. "private" keeps shared caches out.
+    """
+    if not (OWNER_ID.match(owner_id) and PHOTO_NAME.match(name)):
+        raise HTTPException(status_code=404, detail="Not found")
+    try:
+        found = get_backend().get_photo(user.access_token, user.id, f"{owner_id}/{name}")
+    except NotFound:
+        raise HTTPException(status_code=404, detail="Not found") from None
+    if found.url:
+        # Supabase: send the browser to a signed link that lasts an hour.
+        return RedirectResponse(
+            found.url, status_code=302, headers={"Cache-Control": "private, max-age=3000"}
+        )
+    return Response(
+        found.data,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "private, max-age=86400, immutable"},
+    )

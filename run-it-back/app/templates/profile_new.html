@@ -2,7 +2,7 @@
 {% block title %}Your profile · {{ app_name }}{% endblock %}
 {% block content %}
   <h1>Nice to meet you</h1>
-  <p>Just your first name for now. You can add a photo and more later.</p>
+  <p>Just your first name for now. You can add a photo from your profile afterwards.</p>
 
   <form method="post" action="/profile/new">
     <input type="hidden" name="next" value="{{ next }}">

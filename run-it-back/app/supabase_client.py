@@ -63,9 +63,13 @@ def auth_client(storage: SyncMemoryStorage | None = None) -> Client:
 
 
 def user_client(access_token: str) -> Client:
-    client = auth_client()
-    client.postgrest.auth(access_token)
-    return client
+    # The person's token goes on this client's own headers, which both the
+    # database (PostgREST) and Storage use, so their privacy rules apply.
+    _require_config()
+    settings = get_settings()
+    options = _options()
+    options.headers["Authorization"] = f"Bearer {access_token}"
+    return create_client(settings.supabase_url, settings.supabase_publishable_key, options)
 
 
 def service_client() -> Client:
