@@ -1,0 +1,26 @@
+/* Mobile first: most people open the app on a phone right after a run. */
+:root {
+  --text: #1a1a1a;
+  --muted: #5c5c5c;
+  --bg: #ffffff;
+  --accent: #e4572e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+.container {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+h1 { color: var(--accent); }
+p { color: var(--muted); }

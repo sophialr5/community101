@@ -1,0 +1,5 @@
+# Everything in requirements.txt, plus tools for tests and linting.
+-r requirements.txt
+httpx2==2.18.1  # used by FastAPI's TestClient
+pytest==9.2.0
+ruff==0.17.7

@@ -1,3 +1,5 @@
+> **Run It Back**, the Python app for meeting up again after run club, lives in [`run-it-back/`](run-it-back/). Everything else in this repo is the earlier Next.js app.
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

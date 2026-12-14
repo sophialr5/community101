@@ -1,0 +1,53 @@
+# Run It Back
+
+Turn the people you meet at a run club into a crew that keeps hanging out: check in by QR code, see who was there, connect when it's mutual, and plan the next hangout at a time that works for everyone.
+
+- Product spec: https://claude.ai/artifact/17exgVM4pCfxDWa8zjVQ5p
+- Architecture: https://claude.ai/artifact/JKi6rgDALwPzFsfvFRi7Rt
+
+## Stack
+
+| Part | Choice |
+| --- | --- |
+| Web server | FastAPI (Python 3.12+) |
+| Pages | Jinja2 templates rendered on the server, HTMX for small interactive bits |
+| Database, sign-in, photos | Supabase (Postgres with row-level security, Auth, Storage) |
+| Hosting | US East, next to the Supabase project (decided in the deploy PR) |
+
+## Run it on your computer
+
+You need Python 3.12 or newer. In VS Code, open the `run-it-back` folder (File > Open Folder), then open a terminal (Terminal > New Terminal) and run:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate        # on Windows: .venv\Scripts\activate
+pip install -r requirements-dev.txt
+cp .env.example .env             # then fill in the Supabase keys when you have them
+uvicorn app.main:app --reload
+```
+
+Open http://localhost:8000. The `--reload` flag restarts the server whenever you save a file.
+
+VS Code will suggest the Python and Ruff extensions the first time you open the folder. Install them, and when it asks which Python to use, pick the one in `.venv`.
+
+## Tests and linting
+
+```bash
+pytest              # run the tests
+ruff check .        # find problems
+ruff format .       # tidy formatting
+```
+
+The same three checks run on GitHub for every pull request that touches this folder.
+
+## Layout
+
+```
+app/
+  main.py             FastAPI app and routes
+  config.py           settings from environment variables / .env
+  supabase_client.py  Supabase clients (per-user, and server-only)
+  templates/          Jinja2 HTML pages
+  static/             CSS and other files served as-is
+tests/                pytest tests
+```
