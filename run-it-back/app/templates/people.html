@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Who's here · {{ app_name }}{% endblock %}
 {% block content %}
+  <p><a href="/groups/{{ event.group_id }}">&larr; Group</a></p>
   <p class="success">You're checked in.</p>
   <h1>{{ event.title }}</h1>
   <p class="muted">{{ event.starts_at | local_time }}{% if event.location_text %} · {{ event.location_text }}{% endif %}</p>

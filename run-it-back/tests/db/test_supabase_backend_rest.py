@@ -257,3 +257,62 @@ def test_block_and_report(backend, person, database_url):
         assert conn.execute(
             "select reason, group_id from public.reports where reporter_id = %s", (maya,)
         ).fetchone() == ("Rude at the run", uuid.UUID(group.id))
+
+
+def test_plans(backend, person, monkeypatch, rest_url):
+    from datetime import date
+
+    from app.backends import PlanError, PlanStatus
+
+    maya, maya_token = person("Maya")
+    jo, jo_token = person("Jo")
+    sam, sam_token = person("Sam")
+    group = backend.create_group(maya_token, maya, "Planners")
+    event = backend.start_event(maya_token, maya, group.id, "Run", datetime.now(UTC), None)
+    for who, token in ((maya, maya_token), (jo, jo_token), (sam, sam_token)):
+        backend.check_in(token, who, event.qr_token)
+    backend.connect(maya_token, maya, event.id, jo)
+    backend.connect(jo_token, jo, event.id, maya)
+
+    deadline = datetime.now(UTC) + timedelta(days=2)
+    starts = [deadline + timedelta(days=i + 1) for i in range(3)]
+    args = (date.today(), date.today() + timedelta(days=7), 120, "coffee", 1, deadline, starts)
+    with pytest.raises(NotAllowed):
+        backend.create_plan(maya_token, maya, "Coffee", [jo, sam], *args)
+    with pytest.raises(PlanError):
+        backend.create_plan(maya_token, maya, "Coffee", [], *args)
+
+    plan = backend.create_plan(maya_token, maya, "Coffee", [jo], *args)
+    assert backend.get_plan(jo_token, jo, plan.share_token).id == plan.id
+    assert plan.status is PlanStatus.COLLECTING
+    assert [p.title for p in backend.my_plans(jo_token, jo)] == ["Coffee"]
+    with pytest.raises(NotFound):
+        backend.get_plan(sam_token, sam, plan.share_token)
+
+    progress = backend.plan_progress(jo_token, jo, plan.id)
+    assert (len(progress.slots), progress.answered, progress.invited) == (3, 0, 2)
+    assert backend.my_answers(jo_token, jo, plan.id) is None
+
+    backend.save_answers(jo_token, jo, plan.id, [progress.slots[0].id])
+    assert backend.my_answers(jo_token, jo, plan.id) == {progress.slots[0].id}
+    after = backend.plan_progress(maya_token, maya, plan.id)
+    assert [s.can_count for s in after.slots] == [None, None, None]  # 1 answer: hidden
+    assert after.answered == 1
+    backend.save_answers(maya_token, maya, plan.id, [s.id for s in progress.slots[:2]])
+    after = backend.plan_progress(jo_token, jo, plan.id)
+    assert [s.can_count for s in after.slots] == [2, 1, 0]
+
+    people = {p.first_name: p.answered for p in backend.plan_people(maya_token, maya, plan.id)}
+    assert people == {"Maya": True, "Jo": True}
+    people = {p.first_name: p.answered for p in backend.plan_people(jo_token, jo, plan.id)}
+    assert people == {"Maya": None, "Jo": None}
+
+    with pytest.raises(NotAllowed):
+        backend.save_answers(sam_token, sam, plan.id, [])
+
+    # The preview works signed out, through the anon role.
+    with httpx.Client() as pool:
+        anon = SyncPostgrestClient(rest_url, http_client=pool)
+        monkeypatch.setattr(supabase_client, "auth_client", lambda: anon)
+        assert backend.plan_preview(plan.share_token) == "Maya"
+        assert backend.plan_preview("nope") is None

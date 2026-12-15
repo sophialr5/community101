@@ -5,7 +5,7 @@ fetched once and cached, so a normal request costs no extra call to Supabase.
 """
 
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import lru_cache
 
 import jwt
@@ -27,6 +27,12 @@ from app.backends.base import (
     NotAllowed,
     NotFound,
     Photo,
+    Plan,
+    PlanError,
+    PlanPerson,
+    PlanProgress,
+    PlanSlot,
+    PlanStatus,
     Profile,
     Session,
     Thread,
@@ -65,6 +71,28 @@ PHOTO_BUCKET = "profile-photos"
 # A signed photo link works for an hour. The app tells browsers to reuse the
 # redirect to it for a little less, so a photo loads once per hour at most.
 PHOTO_LINK_SECONDS = 3600
+
+
+PLAN_COLUMNS = (
+    "id, creator_id, title, window_start, window_end, duration_min, vibe, budget,"
+    " deadline_at, status, share_token"
+)
+
+
+def _plan(row: dict) -> Plan:
+    return Plan(
+        id=row["id"],
+        creator_id=row["creator_id"],
+        title=row["title"],
+        window_start=date.fromisoformat(row["window_start"]),
+        window_end=date.fromisoformat(row["window_end"]),
+        duration_min=row["duration_min"],
+        vibe=row["vibe"],
+        budget=row["budget"],
+        deadline_at=datetime.fromisoformat(row["deadline_at"]),
+        status=PlanStatus(row["status"]),
+        share_token=row["share_token"],
+    )
 
 
 def _db_error(error: APIError) -> str:
@@ -471,3 +499,151 @@ class SupabaseBackend:
             },
             returning=ReturnMethod.minimal,
         ).execute()
+
+    # Plans. The plan functions in the plans migration check membership,
+    # connections and deadlines; reads go through row-level security.
+
+    def create_plan(
+        self,
+        access_token,
+        user_id,
+        title,
+        invitee_ids,
+        window_start,
+        window_end,
+        duration_min,
+        vibe,
+        budget,
+        deadline_at,
+        slot_starts,
+    ):
+        try:
+            row = (
+                self._db(access_token)
+                .rpc(
+                    "create_plan",
+                    {
+                        "p_title": title,
+                        "p_invitee_ids": list(invitee_ids),
+                        "p_window_start": window_start.isoformat(),
+                        "p_window_end": window_end.isoformat(),
+                        "p_duration_min": duration_min,
+                        "p_vibe": vibe,
+                        "p_budget": budget,
+                        "p_deadline_at": deadline_at.isoformat(),
+                        "p_slot_starts": [s.isoformat() for s in slot_starts],
+                    },
+                )
+                .execute()
+                .data
+            )
+        except APIError as error:
+            problem = _db_error(error)
+            if problem == "not_a_connection":
+                raise NotAllowed(problem) from error
+            raise PlanError(problem) from error
+        return _plan(row)
+
+    def my_plans(self, access_token: str, user_id: str) -> list[Plan]:
+        rows = (
+            self._db(access_token)
+            .table("plans")
+            .select(PLAN_COLUMNS)
+            .order("created_at", desc=True)
+            .limit(50)
+            .execute()
+            .data
+        )
+        return [_plan(r) for r in rows]
+
+    def get_plan(self, access_token: str, user_id: str, share_token: str) -> Plan:
+        rows = (
+            self._db(access_token)
+            .table("plans")
+            .select(PLAN_COLUMNS)
+            .eq("share_token", share_token)
+            .execute()
+            .data
+        )
+        if not rows:
+            raise NotFound(share_token)
+        return _plan(rows[0])
+
+    def plan_people(self, access_token, user_id, plan_id):
+        rows = self._db(access_token).rpc("plan_people", {"p_plan_id": plan_id}).execute().data
+        return [
+            PlanPerson(
+                r["profile_id"], r["first_name"], r["photo_path"], r["is_creator"], r["answered"]
+            )
+            for r in rows or []
+        ]
+
+    def plan_progress(self, access_token, user_id, plan_id):
+        db = self._db(access_token)
+        times = (
+            db.table("plan_slots")
+            .select("id, starts_at, ends_at")
+            .eq("plan_id", plan_id)
+            .order("starts_at")
+            .execute()
+            .data
+        )
+        counts = db.rpc("plan_slot_counts", {"p_plan_id": plan_id}).execute().data or []
+        if not times or not counts:
+            raise NotFound(plan_id)
+        can = {c["slot_id"]: c["can_count"] for c in counts}
+        slots = [
+            PlanSlot(
+                t["id"],
+                datetime.fromisoformat(t["starts_at"]),
+                datetime.fromisoformat(t["ends_at"]),
+                can.get(t["id"]),
+            )
+            for t in times
+        ]
+        return PlanProgress(slots, counts[0]["answered_count"], counts[0]["invitee_count"])
+
+    def my_answers(self, access_token, user_id, plan_id):
+        db = self._db(access_token)
+        invite = (
+            db.table("plan_invitees")
+            .select("responded_at")
+            .eq("plan_id", plan_id)
+            .eq("profile_id", user_id)
+            .execute()
+            .data
+        )
+        if not invite:
+            raise NotFound(plan_id)
+        if invite[0]["responded_at"] is None:
+            return None
+        rows = (
+            db.table("slot_answers")
+            .select("slot_id")
+            .eq("plan_id", plan_id)
+            .eq("profile_id", user_id)
+            .eq("can_make_it", True)
+            .execute()
+            .data
+        )
+        return {r["slot_id"] for r in rows}
+
+    def save_answers(self, access_token, user_id, plan_id, can_slot_ids):
+        try:
+            self._db(access_token).rpc(
+                "save_answers", {"p_plan_id": plan_id, "p_can_slot_ids": list(can_slot_ids)}
+            ).execute()
+        except APIError as error:
+            problem = _db_error(error)
+            if problem == "plan_closed":
+                raise PlanError(problem) from error
+            raise NotAllowed(plan_id) from error
+
+    def plan_preview(self, share_token: str) -> str | None:
+        rows = (
+            supabase_client.auth_client()
+            .rpc("plan_preview", {"p_share_token": share_token})
+            .execute()
+            .data
+        )
+        return rows[0]["creator_first_name"] if rows else None

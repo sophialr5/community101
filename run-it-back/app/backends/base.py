@@ -2,7 +2,8 @@
 here, then writing it once for Supabase and once for the mock."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from enum import StrEnum
 from typing import Literal, Protocol
 
 # The QR code works from 30 minutes before the start to 3 hours after,
@@ -130,6 +131,62 @@ class Thread:
 MESSAGE_MAX_LENGTH = 2000
 
 
+class PlanStatus(StrEnum):
+    """Matches the plan_status enum in the database."""
+
+    COLLECTING = "collecting"  # people are picking times
+    VOTING = "voting"
+    LOCKED = "locked"
+    CANCELLED = "cancelled"
+
+
+class PlanError(Exception):
+    """A plan the database refused, such as a deadline in the past."""
+
+    def __init__(self, problem: str):
+        super().__init__(problem)
+        self.problem = problem
+
+
+@dataclass(frozen=True)
+class Plan:
+    id: str
+    creator_id: str | None
+    title: str
+    window_start: date
+    window_end: date
+    duration_min: int
+    vibe: str | None
+    budget: int | None  # 0 free, 1 $, 2 $$, 3 $$$; None: any
+    deadline_at: datetime
+    status: PlanStatus
+    share_token: str
+
+
+@dataclass(frozen=True)
+class PlanPerson:
+    profile_id: str
+    first_name: str
+    photo_path: str | None
+    is_creator: bool
+    answered: bool | None  # only filled in for the plan's creator
+
+
+@dataclass(frozen=True)
+class PlanSlot:
+    id: str
+    starts_at: datetime
+    ends_at: datetime
+    can_count: int | None  # how many can make it, never who; None until half answered
+
+
+@dataclass(frozen=True)
+class PlanProgress:
+    slots: list[PlanSlot]
+    answered: int
+    invited: int  # the creator included
+
+
 class Backend(Protocol):
     is_demo: bool
     supports_google: bool
@@ -230,3 +287,39 @@ class Backend(Protocol):
         self, access_token: str, user_id: str, other_id: str, reason: str, group_id: str | None
     ) -> None:
         """Saved for the team (and later emailed to the group's organizer)."""
+
+    # Plans. Only people in a plan can see it (NotFound for anyone else).
+    def create_plan(
+        self,
+        access_token: str,
+        user_id: str,
+        title: str,
+        invitee_ids: list[str],
+        window_start: date,
+        window_end: date,
+        duration_min: int,
+        vibe: str | None,
+        budget: int | None,
+        deadline_at: datetime,
+        slot_starts: list[datetime],
+    ) -> Plan:
+        """Invitees must be your connections. Raises PlanError or NotAllowed."""
+
+    def my_plans(self, access_token: str, user_id: str) -> list[Plan]:
+        """Plans you're in, newest first."""
+
+    def get_plan(self, access_token: str, user_id: str, share_token: str) -> Plan: ...
+
+    def plan_people(self, access_token: str, user_id: str, plan_id: str) -> list[PlanPerson]: ...
+
+    def plan_progress(self, access_token: str, user_id: str, plan_id: str) -> PlanProgress: ...
+
+    def my_answers(self, access_token: str, user_id: str, plan_id: str) -> set[str] | None:
+        """Slot ids you said yes to, or None if you haven't answered."""
+
+    def save_answers(
+        self, access_token: str, user_id: str, plan_id: str, can_slot_ids: list[str]
+    ) -> None: ...
+
+    def plan_preview(self, share_token: str) -> str | None:
+        """The creator's first name for a link preview, without signing in."""

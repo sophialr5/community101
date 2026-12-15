@@ -4,6 +4,9 @@
   <p><a href="/groups/{{ event.group_id }}">&larr; Back to the group</a></p>
   <h1>{{ event.title }}</h1>
   <p class="muted">{{ event.starts_at | local_time }}{% if event.location_text %} · {{ event.location_text }}{% endif %}</p>
+  {% if not check_in_open %}
+    <p class="error">Check-in isn't open right now. This code works from 30 minutes before the start to 3 hours after.</p>
+  {% endif %}
   <div class="qr">{{ qr | safe }}</div>
   <p class="muted center">Scan to check in. Works from 30 minutes before the start to 3 hours after.</p>
   <a class="button" href="/e/{{ event.qr_token }}">Check myself in</a>

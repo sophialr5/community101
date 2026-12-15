@@ -65,7 +65,8 @@ def optional_user(request: Request) -> CurrentUser | None:
     backend = get_backend()
     token = request.cookies.get(ACCESS_COOKIE)
     if token and (claims := backend.verify_access_token(token)):
-        return CurrentUser(claims.user_id, claims.email, token)
+        request.state.user = CurrentUser(claims.user_id, claims.email, token)
+        return request.state.user
 
     refresh_token = request.cookies.get(REFRESH_COOKIE)
     if not refresh_token:
@@ -77,7 +78,8 @@ def optional_user(request: Request) -> CurrentUser | None:
         return None
 
     request.state.refreshed_session = session
-    return CurrentUser(session.user_id, session.email, session.access_token)
+    request.state.user = CurrentUser(session.user_id, session.email, session.access_token)
+    return request.state.user
 
 
 def apply_refreshed_cookies(request: Request, response: Response) -> None:
@@ -119,7 +121,8 @@ class ProfileRequired(HTTPException):
 def require_profile(request: Request, user: SignedInUser) -> CurrentUser:
     """Use on pages that need a profile, such as check-in. Sends people without
     one to the profile form, then back here."""
-    if get_backend().get_own_profile(user.access_token, user.id) is None:
+    request.state.profile = get_backend().get_own_profile(user.access_token, user.id)
+    if request.state.profile is None:
         next_path = request.url.path
         if request.url.query:
             next_path += f"?{request.url.query}"

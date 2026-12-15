@@ -19,8 +19,8 @@
     <p>No events yet.</p>
   {% endif %}
 
-  <h2>Start today's event</h2>
-  <p class="muted">If one already exists at that time, you'll get its QR code instead of a duplicate.</p>
+  <h2>Add an event</h2>
+  <p class="muted">For today's run or an upcoming one. People can check in from 30 minutes before the start until 3 hours after, so you can add it after the run too. If one already exists at that time, you'll get its QR code instead of a duplicate.</p>
   <form method="post" action="/groups/{{ group.id }}/events">
     <label for="title">What</label>
     <input id="title" name="title" maxlength="120" placeholder="Sunday 8am run" required>
@@ -30,7 +30,8 @@
     <input id="start_time" name="start_time" type="time" value="{{ default_time }}" required>
     <label for="location">Where (optional)</label>
     <input id="location" name="location" maxlength="200" placeholder="Prospect Park boathouse">
-    <button type="submit">Start event and show QR</button>
+    {% if event_error %}<p class="error" role="alert">{{ event_error }}</p>{% endif %}
+    <button type="submit">Create event and show QR</button>
   </form>
 
   <h2>Invite people</h2>

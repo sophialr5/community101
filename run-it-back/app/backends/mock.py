@@ -6,6 +6,7 @@ enforced and tested in the real database (supabase/migrations, tests/db), not
 here, so use this for clicking around, not for checking who can see what.
 """
 
+import math
 import secrets
 import threading
 import time
@@ -26,6 +27,12 @@ from app.backends.base import (
     NotAllowed,
     NotFound,
     Photo,
+    Plan,
+    PlanError,
+    PlanPerson,
+    PlanProgress,
+    PlanSlot,
+    PlanStatus,
     Profile,
     Session,
     Thread,
@@ -57,6 +64,10 @@ class MockBackend:
         self._messages: list[tuple[str, Message]] = []  # (thread id, message)
         self._blocks: set[tuple[str, str]] = set()  # (blocker, blocked)
         self.reports: list[dict] = []  # public so tests can look
+        self._plans: dict[str, Plan] = {}
+        self._plan_members: dict[str, dict[str, datetime | None]] = {}  # plan -> {user: answered}
+        self._plan_slots: dict[str, list[PlanSlot]] = {}
+        self._answers: dict[tuple[str, str], set[str]] = {}  # (plan, user) -> yes slot ids
 
     # Sign-in
 
@@ -387,3 +398,127 @@ class MockBackend:
             self.reports.append(
                 {"reporter": user_id, "reported": other_id, "reason": reason, "group": group_id}
             )
+
+    # Plans
+
+    def create_plan(
+        self,
+        access_token,
+        user_id,
+        title,
+        invitee_ids,
+        window_start,
+        window_end,
+        duration_min,
+        vibe,
+        budget,
+        deadline_at,
+        slot_starts,
+    ):
+        self._caller(access_token, user_id)
+        others = {i for i in invitee_ids if i != user_id}
+        if not 1 <= len(others) <= 7:
+            raise PlanError("invitee_count")
+        mine = self.connection_states(access_token, user_id).threads
+        if any(i not in mine for i in others):
+            raise NotAllowed("not_a_connection")
+        if deadline_at <= datetime.now(UTC):
+            raise PlanError("deadline_passed")
+        if not 1 <= len(slot_starts) <= 60:
+            raise PlanError("slot_count")
+        if any(s <= deadline_at for s in slot_starts):
+            raise PlanError("slots_before_deadline")
+        plan = Plan(
+            str(uuid.uuid4()),
+            user_id,
+            title,
+            window_start,
+            window_end,
+            duration_min,
+            vibe or None,
+            budget,
+            deadline_at,
+            PlanStatus.COLLECTING,
+            secrets.token_urlsafe(30),
+        )
+        length = timedelta(minutes=duration_min)
+        with self._lock:
+            self._plans[plan.id] = plan
+            self._plan_members[plan.id] = {uid: None for uid in [user_id, *others]}
+            self._plan_slots[plan.id] = [
+                PlanSlot(str(uuid.uuid4()), start, start + length, 0)
+                for start in sorted(set(slot_starts))
+            ]
+        return plan
+
+    def _plan_for(self, user_id: str, plan_id: str) -> Plan:
+        if user_id not in self._plan_members.get(plan_id, {}):
+            raise NotFound(plan_id)
+        return self._plans[plan_id]
+
+    def my_plans(self, access_token: str, user_id: str) -> list[Plan]:
+        self._caller(access_token, user_id)
+        mine = [self._plans[pid] for pid, who in self._plan_members.items() if user_id in who]
+        return list(reversed(mine))
+
+    def get_plan(self, access_token: str, user_id: str, share_token: str) -> Plan:
+        self._caller(access_token, user_id)
+        plan = next((p for p in self._plans.values() if p.share_token == share_token), None)
+        if plan is None:
+            raise NotFound(share_token)
+        return self._plan_for(user_id, plan.id)
+
+    def plan_people(self, access_token, user_id, plan_id):
+        self._caller(access_token, user_id)
+        plan = self._plan_for(user_id, plan_id)
+        people = [
+            PlanPerson(
+                uid,
+                self._profiles[uid].first_name,
+                self._profiles[uid].photo_path,
+                uid == plan.creator_id,
+                (answered is not None) if user_id == plan.creator_id else None,
+            )
+            for uid, answered in self._plan_members[plan_id].items()
+            if uid == user_id or not self._blocked(user_id, uid)
+        ]
+        return sorted(people, key=lambda p: (not p.is_creator, p.first_name))
+
+    def plan_progress(self, access_token, user_id, plan_id):
+        self._caller(access_token, user_id)
+        self._plan_for(user_id, plan_id)
+        members = self._plan_members[plan_id]
+        yes = [ids for (pid, _), ids in self._answers.items() if pid == plan_id]
+        answered = sum(a is not None for a in members.values())
+        # Same rule as the database: no counts until 2 people and half have answered.
+        show = answered >= max(2, math.ceil(len(members) / 2))
+        slots = [
+            replace(slot, can_count=sum(slot.id in ids for ids in yes) if show else None)
+            for slot in self._plan_slots[plan_id]
+        ]
+        return PlanProgress(slots, answered, len(members))
+
+    def my_answers(self, access_token, user_id, plan_id):
+        self._caller(access_token, user_id)
+        self._plan_for(user_id, plan_id)
+        answers = self._answers.get((plan_id, user_id))
+        return set(answers) if answers is not None else None
+
+    def save_answers(self, access_token, user_id, plan_id, can_slot_ids):
+        self._caller(access_token, user_id)
+        try:
+            plan = self._plan_for(user_id, plan_id)
+        except NotFound:
+            raise NotAllowed(plan_id) from None
+        if plan.status != PlanStatus.COLLECTING:
+            raise PlanError("plan_closed")
+        valid = {slot.id for slot in self._plan_slots[plan_id]}
+        with self._lock:
+            self._answers[(plan_id, user_id)] = set(can_slot_ids) & valid
+            self._plan_members[plan_id][user_id] = datetime.now(UTC)
+
+    def plan_preview(self, share_token: str) -> str | None:
+        plan = next((p for p in self._plans.values() if p.share_token == share_token), None)
+        if plan is None or plan.creator_id not in self._profiles:
+            return None
+        return self._profiles[plan.creator_id].first_name

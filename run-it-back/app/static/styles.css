@@ -128,3 +128,28 @@ input[type="date"], input[type="time"], input.copy {
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .more { padding: 0.25rem 0.5rem; color: var(--muted); text-decoration: none; font-weight: 700; }
 textarea { width: 100%; padding: 0.75rem; font: inherit; font-size: 1rem; border: 1px solid #bdbdbd; border-radius: 8px; }
+
+/* Plans */
+fieldset { margin: 1rem 0 0; padding: 0.5rem 0.75rem; border: 1px solid #e5e5e5; border-radius: 8px; }
+legend { font-weight: 600; padding: 0 0.25rem; }
+fieldset .checkbox { margin: 0.5rem 0; }
+select { width: 100%; padding: 0.75rem; font-size: 1rem; border: 1px solid #bdbdbd; border-radius: 8px; background: #fff; }
+.row { display: flex; gap: 0.75rem; }
+.row > div { flex: 1; min-width: 0; }
+.slot { justify-content: flex-start; }
+.slot .small { margin-left: auto; }
+
+/* Top bar: app name, your profile at top right, and the main tabs. */
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid #eee; }
+.topbar-row, .tabs { max-width: 32rem; margin: 0 auto; padding: 0 1rem; }
+.topbar-row { display: flex; align-items: center; justify-content: space-between; height: 3.25rem; }
+.brand { font-weight: 800; font-size: 1.1rem; color: var(--accent); text-decoration: none; }
+.me { display: inline-flex; border-radius: 50%; padding: 2px; }
+.me.active { box-shadow: 0 0 0 2px var(--accent); }
+.tabs { display: flex; }
+.tabs a {
+  flex: 1; padding: 0.6rem 0; text-align: center; font-weight: 600;
+  color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent;
+}
+.tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
+.signout { margin-top: 2rem; }

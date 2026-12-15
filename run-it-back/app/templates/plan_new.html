@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Plan a hangout · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/plans">&larr; Plans</a></p>
+  <h1>Plan a hangout</h1>
+  {% if not connections %}
+    <p>Plans are for people you've connected with. At your next event, tap Connect on people you clicked with.</p>
+  {% else %}
+  <form method="post" action="/plans/new">
+    <label for="title">What</label>
+    <input id="title" name="title" maxlength="80" placeholder="Coffee after the run" value="{{ form.title }}" required>
+
+    <fieldset>
+      <legend>Who (up to 7)</legend>
+      {% for c in connections %}
+        <label class="checkbox">
+          <input type="checkbox" name="invitees" value="{{ c.other_id }}" {% if c.other_id in form.invitees %}checked{% endif %}>
+          {% with photo_path=c.other_photo, first_name=c.other_name, size=28 %}{% include "_avatar.html" %}{% endwith %}
+          {{ c.other_name }}
+        </label>
+      {% endfor %}
+    </fieldset>
+
+    <label for="when">When</label>
+    <select id="when" name="when">
+      {% for value, label in when_choices.items() %}<option value="{{ value }}" {% if form.when == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+
+    <div class="row">
+      <div>
+        <label for="window_start">From</label>
+        <input id="window_start" name="window_start" type="date" value="{{ form.window_start }}" required>
+      </div>
+      <div>
+        <label for="window_end">To</label>
+        <input id="window_end" name="window_end" type="date" value="{{ form.window_end }}" required>
+      </div>
+    </div>
+
+    <label for="duration_min">How long</label>
+    <select id="duration_min" name="duration_min">
+      {% for value, label in duration_choices.items() %}<option value="{{ value }}" {% if form.duration_min == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+
+    <label for="vibe">Vibe <span class="muted">(optional)</span></label>
+    <input id="vibe" name="vibe" maxlength="60" placeholder="coffee, drinks, a long run…" value="{{ form.vibe }}">
+
+    <label for="budget">Budget</label>
+    <select id="budget" name="budget">
+      <option value="" {% if form.budget is none %}selected{% endif %}>Any</option>
+      {% for value, label in budget_choices.items() %}<option value="{{ value }}" {% if form.budget == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+
+    <div class="row">
+      <div>
+        <label for="deadline_day">Answer by</label>
+        <input id="deadline_day" name="deadline_day" type="date" value="{{ form.deadline_day }}" required>
+      </div>
+      <div>
+        <label for="deadline_time">Time</label>
+        <input id="deadline_time" name="deadline_time" type="time" value="{{ form.deadline_time }}" required>
+      </div>
+    </div>
+    <p class="muted small">Everyone picks the times that work for them before this deadline. The window has to start after it.</p>
+
+    {% for error in errors %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
+    <button type="submit">Start the plan</button>
+  </form>
+  {% endif %}
+{% endblock %}

@@ -13,6 +13,22 @@
   {% if demo_mode() %}
     <p class="demo-banner">Demo mode: nothing is emailed, and data resets when the server restarts.</p>
   {% endif %}
+  {% set me = nav_profile(request) %}
+  {% if me %}
+    <header class="topbar">
+      <div class="topbar-row">
+        <a class="brand" href="/">{{ app_name }}</a>
+        <a class="me {% if request.url.path.startswith('/profile') %}active{% endif %}" href="/profile" aria-label="Your profile">
+          {% with photo_path=me.photo_path, first_name=me.first_name, size=36 %}{% include "_avatar.html" %}{% endwith %}
+        </a>
+      </div>
+      <nav class="tabs" aria-label="Main">
+        {% for label, href, active in nav_tabs(request) %}
+          <a href="{{ href }}" {% if active %}class="active" aria-current="page"{% endif %}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </header>
+  {% endif %}
   <main class="container">
     {% block content %}{% endblock %}
   </main>

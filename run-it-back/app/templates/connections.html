@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Connections · {{ app_name }}{% endblock %}
+{% block title %}Chats · {{ app_name }}{% endblock %}
 {% block content %}
-  <p><a href="/">&larr; Home</a></p>
-  <h1>Connections</h1>
+  <h1>Chats</h1>
   {% if inbox %}
+    <a class="button" href="/plans/new">Plan a hangout</a>
     <ul class="list people">
       {% for item in inbox %}
         <li>

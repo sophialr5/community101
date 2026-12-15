@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}You're invited · {{ app_name }}{% endblock %}
 {% block content %}
+  <p><a href="/">&larr; Home</a></p>
   <h1>You're invited</h1>
   <p>Someone shared a group on {{ app_name }} with you. Join to see its upcoming events.</p>
   <form method="post" action="/g/{{ invite_slug }}/join">

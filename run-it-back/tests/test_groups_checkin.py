@@ -139,3 +139,55 @@ def test_scanning_without_a_profile_asks_for_one_first(person):
 
     response = browser.get("/e/abc123")
     assert response.headers["location"] == "/profile/new?next=/e/abc123"
+
+
+def test_every_page_has_a_way_back(person):
+    maya = person("Maya")
+    groups = maya.get("/groups").text
+    assert 'aria-label="Your profile"' in groups  # top bar on every signed-in page
+    assert '<a href="/groups" class="active"' in groups
+    group_id = create_group(maya)
+    event_id, qr = start_event(maya, group_id)
+    maya.get(f"/e/{qr}")
+    assert f'href="/groups/{group_id}">&larr; Group' in maya.get(f"/events/{event_id}/people").text
+
+
+def test_signed_out_pages_have_no_top_bar(person):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    with TestClient(app) as browser:
+        assert 'aria-label="Your profile"' not in browser.get("/signin").text
+    assert 'aria-label="Your profile"' in person("Maya").get("/").text
+
+
+def test_an_event_can_be_added_after_the_run(person):
+    maya = person("Maya")
+    group_id = create_group(maya)
+    two_hours_ago = datetime.now(NYC) - timedelta(hours=2)
+    event_id, qr = start_event(maya, group_id, starts=two_hours_ago)
+    assert maya.get(f"/e/{qr}").status_code == 303  # still inside the 3-hour window
+
+
+def test_an_event_whose_check_in_has_closed_is_refused(person):
+    maya = person("Maya")
+    group_id = create_group(maya)
+    yesterday = datetime.now(NYC) - timedelta(days=1)
+    response = maya.post(
+        f"/groups/{group_id}/events",
+        data={
+            "title": "Yesterday's run",
+            "day": yesterday.date().isoformat(),
+            "start_time": yesterday.strftime("%H:%M"),
+        },
+    )
+    assert response.status_code == 400
+    assert "Check-in closes 3 hours after the start" in response.text
+
+
+def test_the_qr_page_says_when_check_in_is_not_open_yet(person):
+    maya = person("Maya")
+    group_id = create_group(maya)
+    event_id, _ = start_event(maya, group_id, starts=datetime.now(NYC) + timedelta(days=2))
+    assert "Check-in isn" in maya.get(f"/events/{event_id}/qr").text

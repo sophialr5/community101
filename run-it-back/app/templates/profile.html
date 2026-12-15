@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Your profile · {{ app_name }}{% endblock %}
 {% block content %}
-  <p><a href="/">&larr; Home</a></p>
   <h1>Your profile</h1>
   <p class="muted">Only people checked in to the same event as you can see this.</p>
 
@@ -35,5 +34,9 @@
            value="{{ profile.first_name }}" required>
     {% if name_error %}<p class="error" role="alert">{{ name_error }}</p>{% endif %}
     <button type="submit">Save name</button>
+  </form>
+
+  <form method="post" action="/signout" class="signout">
+    <button type="submit" class="link">Sign out</button>
   </form>
 {% endblock %}
