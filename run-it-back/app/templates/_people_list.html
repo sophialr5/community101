@@ -1,0 +1,24 @@
+<p class="muted">{{ attendees | length }} checked in</p>
+<ul class="list people">
+  {% for person in attendees %}
+    <li>
+      {% with photo_path=person.photo_path, first_name=person.first_name, size=36 %}{% include "_avatar.html" %}{% endwith %}
+      <span class="grow">{{ person.first_name }}{% if person.profile_id == me %} <span class="muted">(you)</span>{% endif %}</span>
+      {% if person.profile_id != me %}
+        {% if person.profile_id in states.threads %}
+          <a class="pill" href="/chat/{{ states.threads[person.profile_id] }}">Message</a>
+        {% elif person.profile_id in states.tapped %}
+          <span class="pill quiet" title="They'll only know if they tap you too">Requested</span>
+        {% else %}
+          <form method="post" action="/events/{{ event.id }}/connect/{{ person.profile_id }}"
+                hx-post="/events/{{ event.id }}/connect/{{ person.profile_id }}"
+                hx-target="#people" hx-swap="innerHTML">
+            <button type="submit" class="pill">Connect</button>
+          </form>
+        {% endif %}
+        <a class="more" href="/people/{{ person.profile_id }}/safety?event={{ event.id }}" aria-label="Block or report {{ person.first_name }}">&middot;&middot;&middot;</a>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>
+<p class="muted small">Tap Connect on people you clicked with. They only find out if they tap you too, and then you can message each other.</p>

@@ -1,0 +1,155 @@
+/* Mobile first: most people open the app on a phone right after a run. */
+:root {
+  --text: #1a1a1a;
+  --muted: #5c5c5c;
+  --bg: #ffffff;
+  --accent: #e4572e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+.container {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+}
+
+h1 { color: var(--accent); }
+p { color: var(--muted); }
+
+/* Forms and buttons: big tap targets for cold hands after a run. */
+label { display: block; margin: 1rem 0 0.25rem; font-weight: 600; }
+label.checkbox { display: flex; gap: 0.5rem; align-items: center; font-weight: 400; }
+
+input[type="email"], input[type="text"], input:not([type]) {
+  width: 100%;
+  padding: 0.75rem;
+  font-size: 1rem;
+  border: 1px solid #bdbdbd;
+  border-radius: 8px;
+}
+
+button, .button {
+  display: block;
+  width: 100%;
+  margin-top: 1rem;
+  padding: 0.85rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  color: #fff;
+  background: var(--accent);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button.link {
+  background: none;
+  color: var(--accent);
+  font-weight: 400;
+}
+
+.divider { text-align: center; margin: 1.5rem 0 0; }
+.error { color: #b3261e; }
+
+.demo-banner {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  text-align: center;
+  color: #5c4400;
+  background: #fff3cd;
+}
+.demo-code { padding: 0.75rem; background: #fff3cd; border-radius: 8px; color: var(--text); }
+
+h2 { margin-top: 2rem; font-size: 1.15rem; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.center { text-align: center; }
+.success { padding: 0.5rem 0.75rem; background: #e3f4e1; border-radius: 8px; color: #1f5c1a; }
+.tag { margin-left: 0.5rem; padding: 0.1rem 0.5rem; font-size: 0.8rem; background: #f1f1f1; border-radius: 999px; color: var(--muted); }
+.list { list-style: none; padding: 0; }
+.list li { padding: 0.75rem 0; border-bottom: 1px solid #eee; }
+.people li { display: flex; align-items: center; gap: 0.75rem; }
+.avatar {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.25rem; height: 2.25rem; border-radius: 50%;
+  background: #fde3da; color: var(--accent); font-weight: 600;
+  flex-shrink: 0;
+}
+img.avatar { object-fit: cover; background: #eee; }
+.profile-photo { display: flex; justify-content: center; margin: 1rem 0; }
+.profile-photo .avatar { width: 7.5rem; height: 7.5rem; font-size: 2.5rem; }
+input[type="file"] { width: 100%; padding: 0.5rem 0; font-size: 1rem; }
+.small { font-size: 0.875rem; }
+.qr { margin: 1rem auto; max-width: 20rem; }
+.qr svg { width: 100%; height: auto; display: block; }
+input[type="date"], input[type="time"], input.copy {
+  width: 100%; padding: 0.75rem; font-size: 1rem; border: 1px solid #bdbdbd; border-radius: 8px;
+}
+
+/* Connect buttons and chat */
+.grow { flex: 1; min-width: 0; }
+.people form { margin: 0; }
+.pill, button.pill {
+  display: inline-block; width: auto; margin: 0; padding: 0.4rem 0.9rem;
+  font-size: 0.9rem; font-weight: 600; border-radius: 999px;
+  background: var(--accent); color: #fff; text-decoration: none; border: 0;
+}
+.pill.quiet { background: #f1f1f1; color: var(--muted); }
+.button.secondary { background: #fff; color: var(--accent); border: 2px solid var(--accent); }
+.inbox-row { color: var(--text); text-decoration: none; }
+.unread { color: var(--accent); }
+.chat-header { display: flex; align-items: center; gap: 0.5rem; }
+.chat-header h1 { margin: 0.5rem 0; }
+.messages {
+  display: flex; flex-direction: column; gap: 0.5rem;
+  max-height: 60vh; overflow-y: auto; padding: 0.5rem 0;
+}
+.message { max-width: 80%; padding: 0.5rem 0.75rem; border-radius: 14px; background: #f1f1f1; }
+.message.mine { align-self: flex-end; background: var(--accent); color: #fff; }
+.message p { margin: 0; color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.message time { display: block; opacity: 0.7; }
+.message .sender { font-size: 0.8rem; font-weight: 600; }
+.send textarea {
+  width: 100%; padding: 0.75rem; font: inherit; font-size: 1rem;
+  border: 1px solid #bdbdbd; border-radius: 8px; resize: vertical;
+}
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.more { padding: 0.25rem 0.5rem; color: var(--muted); text-decoration: none; font-weight: 700; }
+textarea { width: 100%; padding: 0.75rem; font: inherit; font-size: 1rem; border: 1px solid #bdbdbd; border-radius: 8px; }
+
+/* Plans */
+fieldset { margin: 1rem 0 0; padding: 0.5rem 0.75rem; border: 1px solid #e5e5e5; border-radius: 8px; }
+legend { font-weight: 600; padding: 0 0.25rem; }
+fieldset .checkbox { margin: 0.5rem 0; }
+select { width: 100%; padding: 0.75rem; font-size: 1rem; border: 1px solid #bdbdbd; border-radius: 8px; background: #fff; }
+.row { display: flex; gap: 0.75rem; }
+.row > div { flex: 1; min-width: 0; }
+.slot { justify-content: flex-start; }
+.slot .small { margin-left: auto; }
+
+/* Top bar: app name, your profile at top right, and the main tabs. */
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid #eee; }
+.topbar-row, .tabs { max-width: 32rem; margin: 0 auto; padding: 0 1rem; }
+.topbar-row { display: flex; align-items: center; justify-content: space-between; height: 3.25rem; }
+.brand { font-weight: 800; font-size: 1.1rem; color: var(--accent); text-decoration: none; }
+.me { display: inline-flex; border-radius: 50%; padding: 2px; }
+.me.active { box-shadow: 0 0 0 2px var(--accent); }
+.tabs { display: flex; }
+.tabs a {
+  flex: 1; padding: 0.6rem 0; text-align: center; font-weight: 600;
+  color: var(--muted); text-decoration: none; border-bottom: 3px solid transparent;
+}
+.tabs a.active { color: var(--accent); border-bottom-color: var(--accent); }
+.signout { margin-top: 2rem; }

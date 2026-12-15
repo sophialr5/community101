@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/groups">&larr; My groups</a></p>
+  <h1>{{ group.name }}</h1>
+
+  <h2>Coming up</h2>
+  {% if events %}
+    <ul class="list">
+      {% for event in events %}
+        <li>
+          <strong>{{ event.title }}</strong><br>
+          <span class="muted">{{ event.starts_at | local_time }}{% if event.location_text %} · {{ event.location_text }}{% endif %}</span><br>
+          <a href="/events/{{ event.id }}/qr">Show QR code</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No events yet.</p>
+  {% endif %}
+
+  <h2>Add an event</h2>
+  <p class="muted">For today's run or an upcoming one. People can check in from 30 minutes before the start until 3 hours after, so you can add it after the run too. If one already exists at that time, you'll get its QR code instead of a duplicate.</p>
+  <form method="post" action="/groups/{{ group.id }}/events">
+    <label for="title">What</label>
+    <input id="title" name="title" maxlength="120" placeholder="Sunday 8am run" required>
+    <label for="day">Day</label>
+    <input id="day" name="day" type="date" value="{{ default_date }}" required>
+    <label for="start_time">Start time</label>
+    <input id="start_time" name="start_time" type="time" value="{{ default_time }}" required>
+    <label for="location">Where (optional)</label>
+    <input id="location" name="location" maxlength="200" placeholder="Prospect Park boathouse">
+    {% if event_error %}<p class="error" role="alert">{{ event_error }}</p>{% endif %}
+    <button type="submit">Create event and show QR</button>
+  </form>
+
+  <h2>Invite people</h2>
+  <p class="muted">Anyone with this link can join the group. There's no public list of groups.</p>
+  <input class="copy" value="{{ invite_url }}" readonly onclick="this.select()">
+{% endblock %}

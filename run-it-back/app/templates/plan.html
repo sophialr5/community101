@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}{{ plan.title }} · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/plans">&larr; Plans</a></p>
+  {% if started %}<p class="success">Plan started. Share the link below, or your invitees will find it under Plans.</p>{% endif %}
+  {% if saved == "1" %}<p class="success">Your times are saved.</p>{% endif %}
+  {% if saved == "closed" %}<p class="error">Answers for this plan are closed.</p>{% endif %}
+
+  <h1>{{ plan.title }}</h1>
+  <p class="muted">
+    {{ duration_label }}{% if plan.vibe %} · {{ plan.vibe }}{% endif %}{% if plan.budget is not none %} · {{ budget_label }}{% endif %}<br>
+    Answers due {{ plan.deadline_at | local_time }}
+  </p>
+
+  <h2>Who's in</h2>
+  <ul class="list people">
+    {% for person in people %}
+      <li>
+        {% with photo_path=person.photo_path, first_name=person.first_name, size=36 %}{% include "_avatar.html" %}{% endwith %}
+        <span class="grow">{{ person.first_name }}{% if person.profile_id == me %} <span class="muted">(you)</span>{% endif %}{% if person.is_creator %} <span class="tag">Started it</span>{% endif %}</span>
+        {% if person.answered is not none %}
+          <span class="pill quiet">{% if person.answered %}Answered{% else %}No reply yet{% endif %}</span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+  <p class="muted small">{{ progress.answered }} of {{ progress.invited }} have answered.{% if plan.creator_id == me %} Only you can see who hasn't.{% endif %}</p>
+
+  {% if top %}
+    <h2>Best times so far</h2>
+    <ul class="list">
+      {% for slot in top %}
+        <li><strong>{{ slot.starts_at | local_time }}</strong> <span class="muted">· {{ slot.can_count }} can make it</span></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if plan.status == "collecting" %}
+    <h2>{% if mine is none %}When can you make it?{% else %}Your times{% endif %}</h2>
+    <form method="post" action="/p/{{ plan.share_token }}/answers">
+      {% for day, slots in days %}
+        <fieldset class="day">
+          <legend>{{ day.strftime("%a %b %-d") }}</legend>
+          {% for slot in slots %}
+            <label class="checkbox slot">
+              <input type="checkbox" name="slot" value="{{ slot.id }}" {% if mine and slot.id in mine %}checked{% endif %}>
+              {{ slot.starts_at | local_time("%-I:%M %p") }}
+              {% if show_counts and slot.can_count %}<span class="muted small">{{ slot.can_count }} can</span>{% endif %}
+            </label>
+          {% endfor %}
+        </fieldset>
+      {% endfor %}
+      <button type="submit">{% if mine is none %}Save my times{% else %}Update my times{% endif %}</button>
+      <p class="muted small">Nobody sees which times you picked. Once half the group has answered, everyone sees how many can make each time.</p>
+    </form>
+  {% endif %}
+
+  {% if plan.creator_id == me %}
+    <h2>Share</h2>
+    <p class="muted small">Paste this into your group chat. Only people you invited can open it.</p>
+    <input class="copy" readonly value="{{ share_url }}" onclick="this.select()">
+  {% endif %}
+{% endblock %}

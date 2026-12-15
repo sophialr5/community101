@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+  {% set me = nav_profile(request) %}
+  {% if user and me %}
+    <h1>Hi, {{ me.first_name }}</h1>
+    <p>Met someone at the run? Scan the QR code at your next session to see who was there.</p>
+    <a class="button" href="/groups">My groups</a>
+    <a class="button secondary" href="/connections">Chats</a>
+    <a class="button secondary" href="/plans">Plans</a>
+  {% elif user %}
+    <h1>{{ app_name }}</h1>
+    <a class="button" href="/profile/new">Finish your profile</a>
+  {% else %}
+    <h1>{{ app_name }}</h1>
+    <p>Met someone at the run? Scan the QR code at your next session to see who was there.</p>
+    <a class="button" href="/signin">Sign in</a>
+  {% endif %}
+{% endblock %}

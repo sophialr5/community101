@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Block or report · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="{% if event %}/events/{{ event }}/people{% else %}/connections{% endif %}">&larr; Back</a></p>
+  <h1>{{ person.first_name }}</h1>
+
+  <h2>Block</h2>
+  <p>You won't see each other on attendee lists, as connections or in chats. {{ person.first_name }} isn't told.</p>
+  <form method="post" action="/people/{{ person.profile_id }}/block">
+    <button type="submit">Block {{ person.first_name }}</button>
+  </form>
+
+  <h2>Report</h2>
+  <p>Something wrong? Tell us what happened. Only our team and the group's organizer see reports, and {{ person.first_name }} isn't told who sent it.</p>
+  <form method="post" action="/people/{{ person.profile_id }}/report">
+    <input type="hidden" name="event" value="{{ event }}">
+    <label for="reason">What happened</label>
+    <textarea id="reason" name="reason" rows="4" maxlength="1000" required>{{ reason or '' }}</textarea>
+    <label class="checkbox">
+      <input type="checkbox" name="also_block" value="true" checked>
+      Also block {{ person.first_name }}
+    </label>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <button type="submit">Send report</button>
+  </form>
+{% endblock %}

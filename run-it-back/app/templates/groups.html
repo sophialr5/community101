@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}My groups · {{ app_name }}{% endblock %}
+{% block content %}
+  <h1>My groups</h1>
+  {% if groups %}
+    <ul class="list">
+      {% for group in groups %}
+        <li>
+          <a href="/groups/{{ group.id }}">{{ group.name }}</a>
+          {% if group.my_role == "organizer" %}<span class="tag">Organizer</span>{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>You're not in any groups yet. Scan a QR code at your next run, open an invite link, or start a group below.</p>
+  {% endif %}
+
+  <h2>Start a group</h2>
+  <form method="post" action="/groups">
+    <label for="name">Group name</label>
+    <input id="name" name="name" maxlength="80" placeholder="Prospect Park Run Club" required>
+    {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+    <button type="submit">Create group</button>
+  </form>
+{% endblock %}

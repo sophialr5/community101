@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Couldn't check in · {{ app_name }}{% endblock %}
+{% block content %}
+  <p><a href="/">&larr; Home</a></p>
+  <h1>Couldn't check you in</h1>
+  <p>{{ message }}</p>
+  <a class="button" href="/groups">My groups</a>
+{% endblock %}

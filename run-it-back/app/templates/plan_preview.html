@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{% if creator %}{{ creator }} invited you to plan a hangout{% else %}Plan a hangout{% endif %} · {{ app_name }}{% endblock %}
+{% block head %}
+  {# What iMessage shows. Only the creator's first name: never other people, times or places. #}
+  <meta property="og:title" content="{% if creator %}{{ creator }} invited you to plan a hangout{% else %}Plan a hangout on {{ app_name }}{% endif %}">
+  <meta property="og:description" content="Open to pick the times that work for you.">
+  <meta property="og:type" content="website">
+{% endblock %}
+{% block content %}
+  {% if private %}
+    <h1>This plan is private</h1>
+    <p>Only the people invited can see it. If you think you should be in it, ask whoever sent you the link.</p>
+    <a class="button" href="/">Home</a>
+  {% else %}
+    <h1>{% if creator %}{{ creator }} invited you to plan a hangout{% else %}Plan a hangout{% endif %}</h1>
+    <p>Sign in to see the plan and pick the times that work for you.</p>
+    <a class="button" href="/signin?next=/p/{{ share_token }}">Sign in</a>
+  {% endif %}
+{% endblock %}

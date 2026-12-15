@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Your profile · {{ app_name }}{% endblock %}
+{% block content %}
+  <h1>Nice to meet you</h1>
+  <p>Just your first name for now. You can add a photo from your profile afterwards.</p>
+
+  <form method="post" action="/profile/new">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label for="first_name">First name</label>
+    <input id="first_name" name="first_name" autocomplete="given-name" maxlength="50"
+           value="{{ first_name or '' }}" required autofocus>
+
+    <label class="checkbox">
+      <input type="checkbox" name="is_18_plus" value="true" required>
+      I'm 18 or older
+    </label>
+
+    {% for error in errors or [] %}<p class="error" role="alert">{{ error }}</p>{% endfor %}
+    <button type="submit">Continue</button>
+  </form>
+{% endblock %}

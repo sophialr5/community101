@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Plans · {{ app_name }}{% endblock %}
+{% block content %}
+  <h1>Plans</h1>
+  <a class="button" href="/plans/new">Plan a hangout</a>
+  {% if plans %}
+    <ul class="list">
+      {% for plan in plans %}
+        <li>
+          <a href="/p/{{ plan.share_token }}"><strong>{{ plan.title }}</strong></a>
+          {% if plan.creator_id == me %}<span class="tag">You started it</span>{% endif %}<br>
+          <span class="muted small">
+            {% if plan.status == "collecting" %}Answers due {{ plan.deadline_at | local_time }}
+            {% else %}{{ plan.status | capitalize }}{% endif %}
+          </span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>No plans yet. Start one with people you've connected with.</p>
+  {% endif %}
+{% endblock %}

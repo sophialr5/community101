@@ -1,0 +1,6 @@
+{# A round photo, or the first letter of the name when there's no photo. #}
+{% if photo_path %}
+  <img class="avatar" src="/photos/{{ photo_path }}" alt="" width="{{ size or 36 }}" height="{{ size or 36 }}" loading="lazy">
+{% else %}
+  <span class="avatar" aria-hidden="true">{{ first_name[:1] | upper }}</span>
+{% endif %}
